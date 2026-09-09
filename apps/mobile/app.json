@@ -84,9 +84,6 @@
     ],
     "experiments": {
       "typedRoutes": true
-    },
-    "extra": {
-      "apiAdapter": "mock"
     }
   }
 }

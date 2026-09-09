@@ -2,8 +2,8 @@
  * The API client.
  *
  * Screens and hooks import `api` from here and nothing else. Which adapter
- * backs it is decided by `expo.extra.apiAdapter` in app.json, so switching to
- * Supabase in phase 17 is a config change plus one new module -- no screen edit.
+ * backs it is decided by `EXPO_PUBLIC_API_ADAPTER`, so moving to Supabase in
+ * phase 17 is an environment change plus one new module — no screen edit.
  *
  * Services not yet implemented are absent from `api` rather than stubbed with
  * throwing placeholders: a missing property is a compile error at the call
@@ -11,14 +11,13 @@
  */
 
 import { MockAuthApi } from './mock/MockAuthApi';
-import Constants from 'expo-constants';
+import { ApiAdapterKind, env } from '@/config/env';
 import type { AuthApi } from '@bura/core';
 
-export type AdapterKind = 'mock' | 'supabase';
+export type AdapterKind = ApiAdapterKind;
 
-export function activeAdapter(): AdapterKind {
-  const configured = Constants.expoConfig?.extra?.['apiAdapter'];
-  return configured === 'supabase' ? 'supabase' : 'mock';
+export function activeAdapter(): ApiAdapterKind {
+  return env.apiAdapter;
 }
 
 /** The slice of `BuraApi` that exists today. Grows one service per phase. */
@@ -27,14 +26,15 @@ export interface ImplementedApi {
 }
 
 function createClient(): ImplementedApi {
-  switch (activeAdapter()) {
-    case 'supabase':
-      // Phase 17. Failing loudly at startup beats silently falling back to mock
-      // data in something a user might believe is real.
+  switch (env.apiAdapter) {
+    case ApiAdapterKind.SUPABASE:
+      // Phase 17. Failing loudly at startup beats silently falling back to
+      // mock data in something a user might believe is real.
       throw new Error(
-        'The Supabase adapter is not implemented yet. Set expo.extra.apiAdapter to "mock".',
+        'The Supabase adapter is not implemented yet. ' +
+          'Set EXPO_PUBLIC_API_ADAPTER=mock in apps/mobile/.env',
       );
-    case 'mock':
+    case ApiAdapterKind.MOCK:
       return { auth: new MockAuthApi() };
   }
 }

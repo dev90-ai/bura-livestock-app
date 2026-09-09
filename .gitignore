@@ -4,9 +4,15 @@ dist/
 web-build/
 *.tsbuildinfo
 
-.env
-.env.local
-.env.*.local
+# Environment.
+#
+# Ignore every .env variant, then re-admit the committed templates. The old
+# three-pattern list let `.env.production` and `.env.server` through, and
+# `.env.server` is exactly the file that holds the service-role key, the QR
+# signing secret and the Daraja credentials.
+.env*
+!.env.example
+!.env.server.example
 
 .DS_Store
 Thumbs.db
