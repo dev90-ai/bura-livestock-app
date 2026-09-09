@@ -1,18 +1,19 @@
-import { PhasePlaceholder } from '@/components/ui/PhasePlaceholder';
+import { ModuleScreen } from '@/components/ui/ModuleScreen';
+import { RoleAccent } from '@bura/core';
 
 export default function FarmerProfile() {
   return (
-    <PhasePlaceholder
+    <ModuleScreen
       title="Profile"
-      icon="person"
+      subtitle={"Your account and settings"}
+      accent={RoleAccent.PRIMARY}
       phase={2}
-      summary="Your account, your verification status, and the settings that control how the app behaves."
-      delivers={[
-        'Identity details and document verification status',
-        'Biometric unlock, active device list and the ability to revoke a device',
-        'Notification preferences per category and channel',
-        'Language, appearance and the offline sync queue',
-        'Earnings history and downloadable receipts',
+      rows={[
+        { icon: 'person', title: "Personal details", detail: "Name, phone, national ID and ward" },
+        { icon: 'shield-checkmark', title: "Verification status", detail: "Documents submitted to the county" },
+        { icon: 'notifications', title: "Notifications", detail: "Choose what reaches you by SMS and push" },
+        { icon: 'finger-print', title: "Security", detail: "Biometric unlock, devices and password" },
+        { icon: 'help-circle', title: "Help and support", detail: "Guides, FAQ and contact the county" },
       ]}
     />
   );

@@ -204,85 +204,97 @@ export interface TextStyleToken {
 }
 
 /**
- * Scale: 32 / 24 / 20 / 17 / 15 / 13.
+ * Scale: 26 / 20 / 17 / 15 / 14 / 12 / 11.
  *
- * Body bottoms out at 15px, not the usual 14. This audience includes older
- * users reading outdoors on cheap screens, and 13 is reserved for captions and
- * metadata that never carry a decision.
+ * Compact and data-dense. This is an operational tool -- a farmer scanning a
+ * herd list, a processor working through arrivals -- so more rows on screen
+ * beats generous whitespace. Body sits at 14px with 11px reserved for metadata
+ * that never carries a decision.
+ *
+ * Outdoor legibility is protected by contrast and weight rather than raw size,
+ * and OS font scaling is respected up to 1.4x for users who need larger text.
  */
 export const typography = {
   display: {
     fontFamily: fontFamily.headingBold,
-    fontSize: 32,
-    lineHeight: 40,
+    fontSize: 26,
+    lineHeight: 32,
     letterSpacing: -0.5,
   },
   h1: {
     fontFamily: fontFamily.headingBold,
-    fontSize: 24,
-    lineHeight: 32,
+    fontSize: 20,
+    lineHeight: 26,
     letterSpacing: -0.3,
   },
   h2: {
     fontFamily: fontFamily.headingSemibold,
-    fontSize: 20,
-    lineHeight: 28,
+    fontSize: 17,
+    lineHeight: 23,
     letterSpacing: -0.2,
   },
   h3: {
     fontFamily: fontFamily.headingSemibold,
-    fontSize: 17,
-    lineHeight: 24,
-    letterSpacing: 0,
+    fontSize: 15,
+    lineHeight: 20,
+    letterSpacing: -0.1,
   },
   bodyLarge: {
     fontFamily: fontFamily.bodyRegular,
-    fontSize: 17,
-    lineHeight: 26,
+    fontSize: 15,
+    lineHeight: 22,
     letterSpacing: 0,
   },
   body: {
     fontFamily: fontFamily.bodyRegular,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 14,
+    lineHeight: 20,
     letterSpacing: 0,
   },
   bodyMedium: {
     fontFamily: fontFamily.bodyMedium,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 14,
+    lineHeight: 20,
     letterSpacing: 0,
   },
   label: {
     fontFamily: fontFamily.bodySemibold,
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 18,
     letterSpacing: 0,
   },
   caption: {
     fontFamily: fontFamily.bodyRegular,
-    fontSize: 13,
-    lineHeight: 18,
-    letterSpacing: 0.1,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0,
   },
   captionMedium: {
     fontFamily: fontFamily.bodyMedium,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0,
+  },
+  /** Tab labels, chip text, table headers. */
+  micro: {
+    fontFamily: fontFamily.bodyMedium,
+    fontSize: 11,
+    lineHeight: 14,
     letterSpacing: 0.1,
   },
   /** Prices, weights, counts. Pair with `fontVariant: ['tabular-nums']`. */
   numeric: {
     fontFamily: fontFamily.bodySemibold,
-    fontSize: 17,
-    lineHeight: 24,
+    fontSize: 15,
+    lineHeight: 20,
     letterSpacing: 0,
   },
+  /** Dashboard stat values. */
   numericLarge: {
     fontFamily: fontFamily.headingBold,
-    fontSize: 24,
-    lineHeight: 30,
-    letterSpacing: -0.2,
+    fontSize: 22,
+    lineHeight: 26,
+    letterSpacing: -0.4,
   },
 } as const satisfies Record<string, TextStyleToken>;
 
@@ -307,23 +319,26 @@ export const spacing = {
 } as const;
 
 /** Standard horizontal padding for a screen. */
-export const screenPadding = spacing.xl;
+export const screenPadding = spacing.lg;
 
 export const radius = {
-  sm: 6,
-  md: 10,
-  /** Cards and sheets. */
-  lg: 12,
-  xl: 16,
-  xxl: 24,
+  sm: 4,
+  md: 8,
+  /** Cards, inputs and buttons. */
+  lg: 10,
+  xl: 14,
+  xxl: 20,
   pill: 999,
 } as const;
 
 /**
- * Minimum interactive target. Brief 4 mandates 48px; outdoor one-handed use on
- * a dusty screen makes anything smaller unusable.
+ * Minimum interactive target.
+ *
+ * 44px rather than 48: dense list rows need the extra vertical room, and 44 is
+ * still at or above both platform accessibility floors. Small icon-only
+ * controls make up the difference with `hitSlop` instead of visual bulk.
  */
-export const minTouchTarget = 48;
+export const minTouchTarget = 44;
 
 /** Restrained elevation -- hierarchy comes from spacing and weight. */
 export const elevation = {

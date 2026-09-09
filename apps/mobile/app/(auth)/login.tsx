@@ -9,8 +9,9 @@
  * phone numbers are registered (brief 4).
  */
 
-import { DEMO_CREDENTIALS } from '@/api/mock/seed';
+import { DEMO_CREDENTIALS } from '@/api/mock/seed/index';
 import { AuthHeader } from '@/components/auth/AuthHeader';
+import { accentColor, accentTint } from '@/components/navigation/TabBar';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Text } from '@/components/ui/Text';
@@ -20,10 +21,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ApiError,
-  UserRole,
   loginSchema,
+  roleSpec,
   type LoginInput,
   type Theme,
+  type UserRole,
 } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
@@ -254,37 +256,20 @@ function DemoAccounts({
   );
 }
 
+/**
+ * Icon and colour per role, taken from the shared role spec so the demo list
+ * matches the sign-up cards and each shell's own chrome.
+ */
 function roleIcon(role: UserRole): keyof typeof Ionicons.glyphMap {
-  switch (role) {
-    case UserRole.FARMER:
-      return 'leaf';
-    case UserRole.BUYER:
-      return 'business';
-    case UserRole.ADMIN:
-      return 'shield-checkmark';
-  }
+  return roleSpec(role).icon as keyof typeof Ionicons.glyphMap;
 }
 
 function roleColor(role: UserRole, theme: Theme): string {
-  switch (role) {
-    case UserRole.FARMER:
-      return theme.colors.actionPrimary;
-    case UserRole.BUYER:
-      return theme.colors.processing;
-    case UserRole.ADMIN:
-      return theme.colors.accentText;
-  }
+  return accentColor(roleSpec(role).accent, theme.colors);
 }
 
 function roleTint(role: UserRole, theme: Theme): string {
-  switch (role) {
-    case UserRole.FARMER:
-      return theme.colors.actionPrimaryTint;
-    case UserRole.BUYER:
-      return theme.colors.processingTint;
-    case UserRole.ADMIN:
-      return theme.colors.accentTint;
-  }
+  return accentTint(roleSpec(role).accent, theme.colors);
 }
 
 const createStyles = (theme: Theme) =>

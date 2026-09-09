@@ -116,8 +116,11 @@ export interface Session {
   readonly profile: Profile;
 }
 
-/** Only FARMER and BUYER are selectable; ADMIN is provisioned internally. */
-export type SignUpRole = Extract<UserRole, 'FARMER' | 'BUYER'>;
+/**
+ * The four self-service roles. ADMIN is excluded structurally, so a request
+ * asking for an administrator account cannot even be constructed.
+ */
+export type SignUpRole = Exclude<UserRole, 'ADMIN'>;
 
 export interface SignUpRequest {
   readonly role: SignUpRole;

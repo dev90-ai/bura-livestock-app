@@ -1,18 +1,18 @@
-import { PhasePlaceholder } from '@/components/ui/PhasePlaceholder';
+import { ModuleScreen } from '@/components/ui/ModuleScreen';
+import { RoleAccent } from '@bura/core';
 
 export default function FarmerScan() {
   return (
-    <PhasePlaceholder
+    <ModuleScreen
       title="Scan a tag"
-      icon="qr-code"
+      subtitle={"Check any animal by its ear tag"}
+      accent={RoleAccent.PRIMARY}
       phase={5}
-      summary="Point the camera at an ear tag to pull up the animal. What you see depends on your relationship to it, and the server decides that, not the app."
-      delivers={[
-        'Ochre scanning frame, torch toggle and a manual ID fallback for damaged tags',
-        'Signature checked on the server, so a forged tag is rejected and logged',
-        'A prominent danger state if the animal has been reported stolen',
-        'Every scan recorded with who, when, where and the outcome',
-        'Always live: a scan never answers from cache',
+      rows={[
+        { icon: 'scan', title: "Camera scanner", detail: "Ochre frame, torch and manual ID fallback" },
+        { icon: 'shield-checkmark', title: "Signature checked server-side", detail: "A forged tag is rejected and logged" },
+        { icon: 'alert-circle', title: "Theft warning", detail: "Prominent alert if the animal is flagged" },
+        { icon: 'time', title: "Always live", detail: "A scan never answers from cache" },
       ]}
     />
   );

@@ -18,24 +18,38 @@ type ValuesOf<T extends Record<string, string>> = T[keyof T];
  * Identity and access
  * ------------------------------------------------------------------ */
 
-/** `user_role` -- chosen once at sign-up, mutable only by an administrator. */
+/**
+ * `user_role` -- chosen once at sign-up, mutable only by an administrator.
+ *
+ * Five roles, four of them selectable. ADMIN accounts are provisioned
+ * internally and never offered on the sign-up screen.
+ *
+ * The veterinary officer and the meat processor are full account types rather
+ * than sub-roles: a vet is not an administrator, and a processor is not a
+ * trader. Each has its own dashboard, its own navigation and its own
+ * permission set.
+ */
 export const UserRole = {
   FARMER: 'FARMER',
-  BUYER: 'BUYER',
+  TRADER: 'TRADER',
+  VET_OFFICER: 'VET_OFFICER',
+  PROCESSOR: 'PROCESSOR',
   ADMIN: 'ADMIN',
 } as const;
 export type UserRole = ValuesOf<typeof UserRole>;
 
-/**
- * `admin_scope` -- sub-role of ADMIN. A veterinary officer is an administrator
- * with a restricted permission set, never a fourth account type (brief 3.3).
- */
-export const AdminScope = {
-  SUPER_ADMIN: 'SUPER_ADMIN',
-  COUNTY_ADMIN: 'COUNTY_ADMIN',
-  VET_OFFICER: 'VET_OFFICER',
-} as const;
-export type AdminScope = ValuesOf<typeof AdminScope>;
+/** The roles a person may choose when creating their own account. */
+export const SELECTABLE_ROLES = [
+  UserRole.FARMER,
+  UserRole.TRADER,
+  UserRole.VET_OFFICER,
+  UserRole.PROCESSOR,
+] as const;
+export type SelectableRole = (typeof SELECTABLE_ROLES)[number];
+
+export function isSelectableRole(role: UserRole): role is SelectableRole {
+  return role !== UserRole.ADMIN;
+}
 
 /** `verification_status` -- applies to users, documents and animals alike. */
 export const VerificationStatus = {

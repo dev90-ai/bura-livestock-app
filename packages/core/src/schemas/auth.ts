@@ -109,8 +109,19 @@ export const fullNameSchema = z
  * Forms
  * ------------------------------------------------------------------ */
 
-/** Only FARMER and BUYER are selectable. ADMIN is provisioned internally. */
-export const signUpRoleSchema = z.enum([UserRole.FARMER, UserRole.BUYER]);
+/**
+ * The four roles a person may create for themselves.
+ *
+ * ADMIN is absent by construction: those accounts are provisioned internally,
+ * so a crafted request naming ADMIN fails validation before it reaches any
+ * handler.
+ */
+export const signUpRoleSchema = z.enum([
+  UserRole.FARMER,
+  UserRole.TRADER,
+  UserRole.VET_OFFICER,
+  UserRole.PROCESSOR,
+]);
 
 export const loginSchema = z.object({
   /** Phone or email -- phone is primary, since many farmers have no email. */
@@ -139,10 +150,15 @@ export const signUpSchema = z
     message: 'Passwords do not match',
     path: ['confirmPassword'],
   })
-  .refine((data) => data.role !== UserRole.BUYER || (data.email ?? '') !== '', {
-    message: 'Buyers must provide an email address',
-    path: ['email'],
-  });
+  // Everyone except farmers is a business or professional account, and the
+  // county corresponds with them by email during verification.
+  .refine(
+    (data) => data.role === UserRole.FARMER || (data.email ?? '') !== '',
+    {
+      message: 'An email address is required for this account type',
+      path: ['email'],
+    },
+  );
 export type SignUpInput = z.infer<typeof signUpSchema>;
 
 export const verifyOtpSchema = z.object({

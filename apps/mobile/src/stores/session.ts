@@ -56,18 +56,37 @@ export const useSessionStatus = () => useSessionStore((s) => s.status);
 export const useProfile = () => useSessionStore((s) => s.profile);
 export const useRole = () => useSessionStore((s) => s.profile?.role ?? null);
 
-/** The route group a signed-in role belongs in. */
+/**
+ * The route group a signed-in role belongs in.
+ *
+ * Written as literals rather than derived from `ROLE_SPECS` so expo-router's
+ * generated route types can check them: a typo becomes a build error instead of
+ * a blank screen.
+ */
 export function homeRouteForRole(
   role: UserRole | null,
-): '/(farmer)' | '/(buyer)' | '/(admin)' {
+): '/(farmer)' | '/(trader)' | '/(vet)' | '/(processor)' | '/(admin)' {
   switch (role) {
     case UserRole.FARMER:
       return '/(farmer)';
+    case UserRole.TRADER:
+      return '/(trader)';
+    case UserRole.VET_OFFICER:
+      return '/(vet)';
+    case UserRole.PROCESSOR:
+      return '/(processor)';
     case UserRole.ADMIN:
-      // The full console is the web app (phase 14). This is the read-only
-      // mobile view the brief allows for oversight in the field.
       return '/(admin)';
     default:
-      return '/(buyer)';
+      return '/(farmer)';
   }
 }
+
+/** Every authenticated route group, for the navigation guard. */
+export const APP_GROUPS = [
+  '(farmer)',
+  '(trader)',
+  '(vet)',
+  '(processor)',
+  '(admin)',
+] as const;

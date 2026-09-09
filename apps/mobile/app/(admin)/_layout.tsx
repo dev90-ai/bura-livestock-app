@@ -1,17 +1,16 @@
 /**
- * Administrator tab shell — the read-only mobile view.
+ * Administrator shell — Dashboard | Users | Livestock | Activity | More.
  *
- * The full console is the Next.js web app (phase 14). This exists so a county
- * officer can check figures, review queues and verify a tag in the field
- * without a laptop, which is the realistic situation in Tana River.
- *
- * Scan sits in the centre here too: an administrator scanning a tag sees
- * everything, including audit data, which is the whole point of having them in
- * the field.
+ * The full console is the web app (phase 14). This exists so a county officer
+ * can check figures, review queues and trace an animal in the field without a
+ * laptop, which is the realistic situation in Tana River.
  */
 
-import { ScanButton, TabBarSurface, TabButton } from '@/components/navigation/TabBar';
+import { TabBarSurface, TabButton } from '@/components/navigation/TabBar';
+import { RoleAccent } from '@bura/core';
 import { Tabs, TabList, TabSlot, TabTrigger } from 'expo-router/ui';
+
+const A = RoleAccent.DEEP;
 
 export default function AdminLayout() {
   return (
@@ -19,32 +18,49 @@ export default function AdminLayout() {
       <TabSlot />
       <TabList asChild>
         <TabBarSurface>
-          <TabTrigger name="overview" href="/(admin)" asChild>
+          <TabTrigger name="dashboard" href="/(admin)" asChild>
             <TabButton
-              icon="stats-chart-outline"
-              iconActive="stats-chart"
-              labelKey="nav.overview"
+              accent={A}
+              icon="grid-outline"
+              iconActive="grid"
+              labelKey="nav.dashboard"
             />
           </TabTrigger>
 
-          <TabTrigger name="reviews" href="/(admin)/reviews" asChild>
+          <TabTrigger name="users" href="/(admin)/users" asChild>
             <TabButton
-              icon="shield-checkmark-outline"
-              iconActive="shield-checkmark"
-              labelKey="nav.reviews"
+              accent={A}
+              icon="people-outline"
+              iconActive="people"
+              labelKey="nav.users"
             />
           </TabTrigger>
 
-          <TabTrigger name="scan" href="/(admin)/scan" asChild>
-            <ScanButton />
+          <TabTrigger name="livestock" href="/(admin)/livestock" asChild>
+            <TabButton
+              accent={A}
+              icon="albums-outline"
+              iconActive="albums"
+              labelKey="nav.livestock"
+            />
           </TabTrigger>
 
-          <TabTrigger name="registry" href="/(admin)/registry" asChild>
-            <TabButton icon="server-outline" iconActive="server" labelKey="nav.registry" />
+          <TabTrigger name="activity" href="/(admin)/activity" asChild>
+            <TabButton
+              accent={A}
+              icon="pulse-outline"
+              iconActive="pulse"
+              labelKey="nav.activity"
+            />
           </TabTrigger>
 
-          <TabTrigger name="profile" href="/(admin)/profile" asChild>
-            <TabButton icon="person-outline" iconActive="person" labelKey="nav.profile" />
+          <TabTrigger name="more" href="/(admin)/more" asChild>
+            <TabButton
+              accent={A}
+              icon="ellipsis-horizontal-outline"
+              iconActive="ellipsis-horizontal"
+              labelKey="nav.more"
+            />
           </TabTrigger>
         </TabBarSurface>
       </TabList>

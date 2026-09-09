@@ -1,27 +1,30 @@
 /**
- * Role selection — the first step of sign-up, before any credentials.
+ * Role selection — step 1 of sign-up, before any credentials.
  *
- * Brief 4 is specific: two large tappable cards, not a dropdown and not radio
- * buttons in a list. Selecting one highlights it with the primary green border
- * and a filled check; Continue stays disabled until a choice is made.
+ * Four selectable roles. Administrator is absent by design: those accounts are
+ * provisioned by the county and log in with credentials they are issued.
  *
- * Administrator is never selectable. Those accounts are provisioned internally
- * and log in through a separate route.
+ * Each card carries the role's own accent, so the colour a user meets here is
+ * the colour their whole app will wear.
  */
 
 import { AuthHeader } from '@/components/auth/AuthHeader';
+import { accentColor, accentTint } from '@/components/navigation/TabBar';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { Ionicons } from '@expo/vector-icons';
-import { UserRole, type Theme } from '@bura/core';
+import {
+  SIGN_UP_ROLE_SPECS,
+  type RoleSpec,
+  type Theme,
+  type UserRole,
+} from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-type SelectableRole = Extract<UserRole, 'FARMER' | 'BUYER'>;
 
 export default function RoleSelect() {
   const theme = useTheme();
@@ -30,8 +33,7 @@ export default function RoleSelect() {
   const router = useRouter();
   const { t } = useTranslation();
 
-  const [selected, setSelected] = useState<SelectableRole | null>(null);
-  const [comparing, setComparing] = useState(false);
+  const [selected, setSelected] = useState<UserRole | null>(null);
 
   return (
     <View style={styles.root}>
@@ -47,37 +49,27 @@ export default function RoleSelect() {
           totalSteps={3}
         />
 
-        <RoleCard
-          icon="leaf"
-          title={t('auth.farmerTitle')}
-          body={t('auth.farmerBody')}
-          selected={selected === UserRole.FARMER}
-          onPress={() => setSelected(UserRole.FARMER)}
-        />
+        <View style={styles.cards}>
+          {SIGN_UP_ROLE_SPECS.map((spec) => (
+            <RoleCard
+              key={spec.role}
+              spec={spec}
+              selected={selected === spec.role}
+              onPress={() => setSelected(spec.role)}
+            />
+          ))}
+        </View>
 
-        <RoleCard
-          icon="business"
-          title={t('auth.buyerTitle')}
-          body={t('auth.buyerBody')}
-          tone="processing"
-          selected={selected === UserRole.BUYER}
-          onPress={() => setSelected(UserRole.BUYER)}
-        />
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setComparing(true)}
-          style={styles.notSure}
-          hitSlop={8}
-        >
-          <Ionicons name="help-circle-outline" size={17} color={theme.colors.actionPrimary} />
-          <Text variant="captionMedium" color="action">
-            {t('auth.notSure')}
+        <View style={styles.adminNote}>
+          <Ionicons name="lock-closed" size={13} color={theme.colors.textMuted} />
+          <Text variant="caption" color="muted" style={styles.adminNoteText}>
+            County administrator accounts are issued internally. If you are an officer, log in
+            with the credentials you were given.
           </Text>
-        </Pressable>
+        </View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + theme.spacing.lg }]}>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + theme.spacing.md }]}>
         <Button
           label={t('common.continue')}
           disabled={selected === null}
@@ -87,247 +79,132 @@ export default function RoleSelect() {
           }}
         />
       </View>
-
-      <ComparisonSheet visible={comparing} onClose={() => setComparing(false)} />
     </View>
   );
 }
 
 function RoleCard({
-  icon,
-  title,
-  body,
+  spec,
   selected,
   onPress,
-  tone = 'primary',
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  body: string;
+  spec: RoleSpec;
   selected: boolean;
   onPress: () => void;
-  tone?: 'primary' | 'processing';
 }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { t } = useTranslation();
 
-  const accent = tone === 'processing' ? theme.colors.processing : theme.colors.actionPrimary;
-  const accentTint =
-    tone === 'processing' ? theme.colors.processingTint : theme.colors.actionPrimaryTint;
+  const accent = accentColor(spec.accent, theme.colors);
+  const tint = accentTint(spec.accent, theme.colors);
 
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${title}. ${body}`}
+      accessibilityLabel={`${t(spec.titleKey)}. ${t(spec.blurbKey)}`}
       onPress={onPress}
       style={[
         styles.card,
-        {
-          borderColor: selected ? accent : theme.colors.border,
-          borderWidth: selected ? 2 : 1,
-          backgroundColor: selected ? accentTint : theme.colors.surface,
-        },
+        selected
+          ? { borderColor: accent, borderWidth: 1.5, backgroundColor: tint }
+          : { borderColor: theme.colors.border, borderWidth: 1 },
       ]}
     >
-      <View style={styles.cardTop}>
-        <View style={[styles.cardIcon, { backgroundColor: accentTint }]}>
-          <Ionicons name={icon} size={24} color={accent} />
-        </View>
-
-        <View
-          style={[
-            styles.check,
-            selected
-              ? { backgroundColor: accent, borderColor: accent }
-              : { borderColor: theme.colors.borderStrong },
-          ]}
-        >
-          {selected && (
-            <Ionicons name="checkmark" size={15} color={theme.colors.textOnAction} />
-          )}
-        </View>
+      <View style={[styles.cardIcon, { backgroundColor: selected ? theme.colors.surface : tint }]}>
+        <Ionicons
+          name={spec.icon as keyof typeof Ionicons.glyphMap}
+          size={18}
+          color={accent}
+        />
       </View>
 
-      <Text variant="h3" style={styles.cardTitle}>
-        {title}
-      </Text>
-      <Text variant="body" color="secondary">
-        {body}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** Bottom sheet comparing the two roles, per brief 4. */
-function ComparisonSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles);
-  const insets = useSafeAreaInsets();
-
-  const rows: readonly { label: string; farmer: boolean; buyer: boolean }[] = [
-    { label: 'Register and tag animals', farmer: true, buyer: false },
-    { label: 'Sell animals on the market', farmer: true, buyer: false },
-    { label: 'Request health verification', farmer: true, buyer: false },
-    { label: 'Buy animals on the market', farmer: false, buyer: true },
-    { label: 'Record slaughter and processing', farmer: false, buyer: true },
-    { label: 'Create meat batches', farmer: false, buyer: true },
-    { label: 'Scan a tag to verify an animal', farmer: true, buyer: true },
-    { label: 'Request a movement permit', farmer: true, buyer: true },
-  ];
-
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + theme.spacing.xl }]}>
-        <View style={styles.grabber} />
-        <Text variant="h2" style={styles.sheetTitle}>
-          Which account do I need?
+      <View style={styles.cardBody}>
+        <Text variant="h3" numberOfLines={1}>
+          {t(spec.titleKey)}
         </Text>
-        <Text variant="body" color="secondary" style={styles.sheetBody}>
-          You cannot change this later, so pick the one that matches what you do.
+        <Text variant="caption" color="secondary" style={styles.cardBlurb}>
+          {t(spec.blurbKey)}
         </Text>
 
-        <View style={styles.tableHead}>
-          <View style={styles.tableLabel} />
-          <Text variant="captionMedium" color="secondary" style={styles.tableCol}>
-            Farmer
-          </Text>
-          <Text variant="captionMedium" color="secondary" style={styles.tableCol}>
-            Trader
-          </Text>
-        </View>
-
-        {rows.map((row) => (
-          <View key={row.label} style={styles.tableRow}>
-            <Text variant="body" style={styles.tableLabel}>
-              {row.label}
-            </Text>
-            <View style={styles.tableCol}>
-              <Ionicons
-                name={row.farmer ? 'checkmark-circle' : 'remove'}
-                size={18}
-                color={row.farmer ? theme.colors.success : theme.colors.textMuted}
-              />
-            </View>
-            <View style={styles.tableCol}>
-              <Ionicons
-                name={row.buyer ? 'checkmark-circle' : 'remove'}
-                size={18}
-                color={row.buyer ? theme.colors.success : theme.colors.textMuted}
-              />
-            </View>
+        {selected && (
+          <View style={styles.caps}>
+            {spec.capabilityKeys.map((key) => (
+              <View key={key} style={styles.capRow}>
+                <Ionicons name="checkmark" size={12} color={accent} />
+                <Text variant="caption" color="secondary" style={styles.capText}>
+                  {t(key)}
+                </Text>
+              </View>
+            ))}
           </View>
-        ))}
-
-        <Button label="Got it" variant="secondary" onPress={onClose} style={styles.sheetAction} />
+        )}
       </View>
-    </Modal>
+
+      <View
+        style={[
+          styles.check,
+          selected
+            ? { backgroundColor: accent, borderColor: accent }
+            : { borderColor: theme.colors.borderStrong },
+        ]}
+      >
+        {selected && <Ionicons name="checkmark" size={12} color={theme.colors.textOnAction} />}
+      </View>
+    </Pressable>
   );
 }
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    root: {
-      flex: 1,
-      backgroundColor: theme.colors.background,
-    },
+    root: { flex: 1, backgroundColor: theme.colors.background },
     content: {
       paddingHorizontal: theme.screenPadding,
-      paddingBottom: theme.spacing.xxl,
-      gap: theme.spacing.lg,
+      paddingBottom: theme.spacing.xl,
     },
+    cards: { gap: theme.spacing.sm },
     card: {
-      padding: theme.spacing.xl,
-      borderRadius: theme.radius.xl,
-    },
-    cardTop: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      marginBottom: theme.spacing.lg,
+      gap: theme.spacing.md,
+      padding: theme.spacing.md,
+      borderRadius: theme.radius.lg,
+      backgroundColor: theme.colors.surface,
     },
     cardIcon: {
-      width: 52,
-      height: 52,
-      borderRadius: theme.radius.lg,
+      width: 36,
+      height: 36,
+      borderRadius: theme.radius.md,
       alignItems: 'center',
       justifyContent: 'center',
     },
+    cardBody: { flex: 1 },
+    cardBlurb: { marginTop: 2 },
+    caps: { marginTop: theme.spacing.sm, gap: 3 },
+    capRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
+    capText: { flex: 1 },
     check: {
-      width: 26,
-      height: 26,
+      width: 20,
+      height: 20,
       borderRadius: theme.radius.pill,
-      borderWidth: 2,
+      borderWidth: 1.5,
       alignItems: 'center',
       justifyContent: 'center',
+      marginTop: 2,
     },
-    cardTitle: {
-      marginBottom: theme.spacing.xs,
-    },
-    notSure: {
+    adminNote: {
       flexDirection: 'row',
-      alignItems: 'center',
-      alignSelf: 'center',
-      gap: theme.spacing.xs,
-      minHeight: theme.minTouchTarget,
-      paddingHorizontal: theme.spacing.lg,
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing.lg,
+      paddingRight: theme.spacing.md,
     },
+    adminNoteText: { flex: 1 },
     footer: {
       paddingHorizontal: theme.screenPadding,
-      paddingTop: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border,
       backgroundColor: theme.colors.surface,
-    },
-    scrim: {
-      flex: 1,
-      backgroundColor: theme.colors.scrim,
-    },
-    sheet: {
-      backgroundColor: theme.colors.surface,
-      borderTopLeftRadius: theme.radius.xxl,
-      borderTopRightRadius: theme.radius.xxl,
-      paddingHorizontal: theme.screenPadding,
-      paddingTop: theme.spacing.md,
-    },
-    grabber: {
-      alignSelf: 'center',
-      width: 40,
-      height: 4,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.borderStrong,
-      marginBottom: theme.spacing.lg,
-    },
-    sheetTitle: {
-      marginBottom: theme.spacing.xs,
-    },
-    sheetBody: {
-      marginBottom: theme.spacing.xl,
-    },
-    tableHead: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingBottom: theme.spacing.sm,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border,
-    },
-    tableRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: theme.spacing.md,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border,
-    },
-    tableLabel: {
-      flex: 1,
-      paddingRight: theme.spacing.sm,
-    },
-    tableCol: {
-      width: 64,
-      alignItems: 'center',
-    },
-    sheetAction: {
-      marginTop: theme.spacing.xl,
     },
   });

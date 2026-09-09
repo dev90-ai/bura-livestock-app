@@ -5,19 +5,20 @@
  *
  * `Tabs` discovers its screens by walking its own children STATICALLY, looking
  * for a `TabList`, then walking that for `TabTrigger`s. It never renders the
- * tree to do this. So wrapping the triggers in a custom component — which is
- * the natural way to factor out a shared tab bar — makes them invisible and the
- * navigator ends up with zero screens.
+ * tree to do this, so wrapping the triggers in a custom component — the natural
+ * way to factor out a shared tab bar — makes them invisible and the navigator
+ * ends up with zero screens.
  *
  * These tests replicate the router's own traversal against the real layout
- * modules, so the mistake cannot come back unnoticed. The layout components use
- * no hooks, so they can be invoked directly to get their element tree without
- * mounting a navigator.
+ * modules. The layouts use no hooks, so they can be invoked directly for their
+ * element tree without mounting a navigator.
  */
 
 import AdminLayout from '../app/(admin)/_layout';
-import BuyerLayout from '../app/(buyer)/_layout';
 import FarmerLayout from '../app/(farmer)/_layout';
+import ProcessorLayout from '../app/(processor)/_layout';
+import TraderLayout from '../app/(trader)/_layout';
+import VetLayout from '../app/(vet)/_layout';
 import { TabList, TabSlot, TabTrigger } from 'expo-router/ui';
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 
@@ -26,11 +27,8 @@ interface TriggerProps {
   href?: string;
 }
 
-/** The element children of a node, flattened the way React would. */
 function childrenOf(node: ReactNode): ReactElement[] {
-  return Children.toArray(node).filter((child): child is ReactElement =>
-    isValidElement(child),
-  );
+  return Children.toArray(node).filter((child): child is ReactElement => isValidElement(child));
 }
 
 /** Mirrors the router: find the TabList among the navigator's own children. */
@@ -55,13 +53,46 @@ function triggersOf(tabList: ReactElement): ReactElement[] {
   return childrenOf(children).filter((child) => child.type === TabTrigger);
 }
 
+/** Every role shell, with the tab order its spec calls for. */
 const LAYOUTS = [
-  { name: 'farmer', Layout: FarmerLayout, group: '(farmer)' },
-  { name: 'buyer', Layout: BuyerLayout, group: '(buyer)' },
-  { name: 'admin', Layout: AdminLayout, group: '(admin)' },
+  {
+    name: 'farmer',
+    Layout: FarmerLayout,
+    group: '(farmer)',
+    expected: ['home', 'livestock', 'marketplace', 'sales', 'profile'],
+    centreScan: false,
+  },
+  {
+    name: 'trader',
+    Layout: TraderLayout,
+    group: '(trader)',
+    expected: ['home', 'market', 'scan', 'purchases', 'profile'],
+    centreScan: true,
+  },
+  {
+    name: 'vet',
+    Layout: VetLayout,
+    group: '(vet)',
+    expected: ['home', 'inspections', 'scan', 'animals', 'profile'],
+    centreScan: true,
+  },
+  {
+    name: 'processor',
+    Layout: ProcessorLayout,
+    group: '(processor)',
+    expected: ['home', 'receive', 'processing', 'batches', 'profile'],
+    centreScan: false,
+  },
+  {
+    name: 'admin',
+    Layout: AdminLayout,
+    group: '(admin)',
+    expected: ['dashboard', 'users', 'livestock', 'activity', 'more'],
+    centreScan: false,
+  },
 ] as const;
 
-describe.each(LAYOUTS)('$name tab layout', ({ Layout, group }) => {
+describe.each(LAYOUTS)('$name tab layout', ({ Layout, group, expected, centreScan }) => {
   const root = Layout();
 
   it('places a TabList directly inside the navigator', () => {
@@ -71,50 +102,47 @@ describe.each(LAYOUTS)('$name tab layout', ({ Layout, group }) => {
 
   it('renders a TabSlot so screens have somewhere to appear', () => {
     const props = root.props as { children?: ReactNode };
-    const hasSlot = childrenOf(props.children).some((child) => child.type === TabSlot);
-    expect(hasSlot).toBe(true);
+    expect(childrenOf(props.children).some((child) => child.type === TabSlot)).toBe(true);
   });
 
-  it('exposes five discoverable triggers', () => {
-    const tabList = findTabList(root);
-    expect(tabList).not.toBeNull();
-    expect(triggersOf(tabList as ReactElement)).toHaveLength(5);
-  });
-
-  it('gives every trigger a name and an href, which the router requires', () => {
-    const triggers = triggersOf(findTabList(root) as ReactElement);
-    for (const trigger of triggers) {
-      const props = trigger.props as TriggerProps;
-      expect(typeof props.name).toBe('string');
-      expect(props.name).not.toBe('');
-      expect(typeof props.href).toBe('string');
-      expect(props.href).not.toBe('');
-    }
-  });
-
-  it('keeps trigger names unique', () => {
-    // Duplicate names make the router throw at startup.
+  it('exposes exactly the tabs its role spec calls for, in order', () => {
     const names = triggersOf(findTabList(root) as ReactElement).map(
       (trigger) => (trigger.props as TriggerProps).name,
     );
-    expect(new Set(names).size).toBe(names.length);
+    expect(names).toEqual([...expected]);
   });
 
-  it('points every trigger at its own group', () => {
+  it('gives every trigger a name and an href, which the router requires', () => {
+    for (const trigger of triggersOf(findTabList(root) as ReactElement)) {
+      const props = trigger.props as TriggerProps;
+      expect(props.name).toBeTruthy();
+      expect(props.href).toBeTruthy();
+    }
+  });
+
+  it('points every trigger at its own group, with no duplicates', () => {
     const hrefs = triggersOf(findTabList(root) as ReactElement).map(
       (trigger) => (trigger.props as TriggerProps).href,
     );
     for (const href of hrefs) {
       expect(href).toContain(group);
     }
-    // Two triggers resolving to the same route is also a startup error.
+    // Duplicate names or routes are startup errors in the router.
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
-  it('puts the scan action in the centre', () => {
-    // Brief 16: scan is the signature interaction and sits centrally, which
-    // means index 2 of five.
-    const triggers = triggersOf(findTabList(root) as ReactElement);
-    expect((triggers[2]?.props as TriggerProps).name).toBe('scan');
+  it('places the raised scan action centrally, and only where the spec wants it', () => {
+    const names = triggersOf(findTabList(root) as ReactElement).map(
+      (trigger) => (trigger.props as TriggerProps).name,
+    );
+    // Trader and vet scan constantly, so scan is the centre button. A farmer
+    // scans rarely and reaches it from home; a processor scans inside Receive.
+    expect(names[2] === 'scan').toBe(centreScan);
+  });
+});
+
+describe('role coverage', () => {
+  it('gives all five roles a shell', () => {
+    expect(LAYOUTS).toHaveLength(5);
   });
 });

@@ -43,6 +43,16 @@ export type {
 /* Entities */
 export * from './domain/models';
 
+/* Role identity and navigation */
+export {
+  RoleAccent,
+  ROLE_SPECS,
+  SIGN_UP_ROLE_SPECS,
+  roleSpec,
+  homeRouteFor,
+} from './domain/roles';
+export type { RoleSpec, TabSpec } from './domain/roles';
+
 /* State machines and business rules */
 export {
   TransactionActor,

@@ -15,7 +15,6 @@
 
 import type {
   AccountStatus,
-  AdminScope,
   AgeSource,
   AnimalSex,
   AnimalStatus,
@@ -128,8 +127,6 @@ export interface LocationPath {
 export interface Profile extends Auditable {
   readonly id: Uuid;
   readonly role: UserRole;
-  /** Only ever populated for ADMIN accounts. */
-  readonly adminScope: AdminScope | null;
   readonly fullName: string;
   /** E.164, e.g. `+254712345678`. */
   readonly phone: string;
@@ -175,6 +172,22 @@ export interface FarmerProfile extends Auditable {
   readonly homestead: GeoPoint | null;
   readonly primarySpeciesId: Uuid | null;
   readonly declaredHerdSize: number | null;
+}
+
+/**
+ * A veterinary officer's professional credentials.
+ *
+ * The registration number is what makes an inspection legally meaningful, so it
+ * is verified by the county before the officer can clear any animal.
+ */
+export interface VetProfile extends Auditable {
+  readonly profileId: Uuid;
+  /** Kenya Veterinary Board registration number. */
+  readonly registrationNumber: string;
+  readonly practiceLicenceNumber: string | null;
+  /** Wards this officer is authorised to inspect in. */
+  readonly assignedLocationIds: readonly Uuid[];
+  readonly inspectionsCompleted: number;
 }
 
 export interface BusinessProfile extends Auditable {

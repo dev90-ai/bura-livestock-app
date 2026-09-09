@@ -23,6 +23,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ApiError,
   UserRole,
+  roleSpec,
+  signUpRoleSchema,
   signUpSchema,
   type SignUpInput,
   type Theme,
@@ -48,7 +50,12 @@ export default function SignUp() {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ role?: string }>();
 
-  const role = params.role === UserRole.BUYER ? UserRole.BUYER : UserRole.FARMER;
+  // Validate the route param rather than trusting it: a hand-crafted deep link
+  // could otherwise carry ADMIN through to the form.
+  const parsedRole = signUpRoleSchema.safeParse(params.role);
+  const role = parsedRole.success ? parsedRole.data : UserRole.FARMER;
+  const spec = roleSpec(role);
+
   const signUp = useSignUp();
 
   const {
@@ -112,11 +119,7 @@ export default function SignUp() {
       >
         <AuthHeader
           title="Create your account"
-          subtitle={
-            role === UserRole.FARMER
-              ? 'Registering as a farmer or livestock owner.'
-              : 'Registering as a trader, buyer or processor.'
-          }
+          subtitle={`Registering as a ${t(spec.titleKey).toLowerCase()}.`}
           onBack={() => router.back()}
           step={2}
           totalSteps={3}
@@ -179,7 +182,7 @@ export default function SignUp() {
             name="email"
             render={({ field: { onChange, onBlur, value } }) => (
               <Input
-                label={role === UserRole.BUYER ? t('auth.email') : t('auth.emailOptional')}
+                label={role === UserRole.FARMER ? t('auth.emailOptional') : t('auth.email')}
                 icon="mail-outline"
                 placeholder="you@example.com"
                 keyboardType="email-address"

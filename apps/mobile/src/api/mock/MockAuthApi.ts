@@ -12,7 +12,7 @@
  */
 
 import { tokenStore } from '@/services/tokenStore';
-import { MOCK_ACCOUNTS, MOCK_OTP, type MockAccount } from './seed';
+import { MOCK_ACCOUNTS, MOCK_OTP, type MockAccount } from './seed/index';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   AccountStatus,
@@ -191,7 +191,6 @@ export class MockAuthApi implements AuthApi {
     const profile: Profile = {
       id: profileId,
       role: request.role,
-      adminScope: null,
       fullName: request.fullName,
       phone: request.phone,
       email: request.email,
