@@ -54,7 +54,11 @@ export function Button({
   // A busy button is disabled, but must keep announcing itself as busy rather
   // than simply going quiet for screen-reader users.
   const isDisabled = disabled === true || loading;
-  const palette = resolveVariant(variant, theme, isDisabled);
+
+  // Crucially, a LOADING button keeps its variant colours. Dropping it to the
+  // pale disabled fill with a muted spinner made it look broken rather than
+  // busy -- the spinner all but vanished against the background.
+  const palette = resolveVariant(variant, theme, disabled === true && !loading);
 
   return (
     <Pressable
@@ -79,19 +83,14 @@ export function Button({
         {loading ? (
           <ActivityIndicator size="small" color={palette.foreground} />
         ) : (
-          <>
-            {icon !== undefined && (
-              <Ionicons name={icon} size={20} color={palette.foreground} />
-            )}
-            <Text
-              variant="label"
-              style={{ color: palette.foreground }}
-              numberOfLines={1}
-            >
-              {label}
-            </Text>
-          </>
+          icon !== undefined && <Ionicons name={icon} size={18} color={palette.foreground} />
         )}
+        {/* The label stays put while loading. Replacing it with a bare spinner
+            leaves an unlabelled block that reads as a broken button, and the
+            width jump is its own small jolt. */}
+        <Text variant="label" style={{ color: palette.foreground }} numberOfLines={1}>
+          {label}
+        </Text>
       </View>
     </Pressable>
   );

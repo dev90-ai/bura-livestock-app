@@ -1,18 +1,35 @@
-import { ModuleScreen } from '@/components/ui/ModuleScreen';
-import { RoleAccent } from '@bura/core';
+import { ProfileScreen } from '@/components/profile/ProfileScreen';
+import { MOCK_ACCOUNTS } from '@/api/mock/seed/users';
+import { useProfile } from '@/stores/session';
 
 export default function VetProfile() {
+  const profile = useProfile();
+  const vet = MOCK_ACCOUNTS.find((a) => a.profile.id === profile?.id)?.vet;
+
   return (
-    <ModuleScreen
-      title="Profile"
-      subtitle={"Your officer account"}
-      accent={RoleAccent.INFO}
-      phase={2}
-      rows={[
-        { icon: 'ribbon', title: "Registration details", detail: "Kenya Veterinary Board number and licence" },
-        { icon: 'stats-chart', title: "Inspections completed", detail: "Your record this month and overall" },
-        { icon: 'map', title: "Assigned wards", detail: "Where you are authorised to inspect" },
-        { icon: 'finger-print', title: "Security", detail: "Two-factor authentication and devices" },
+    <ProfileScreen
+      details={
+        vet === undefined
+          ? []
+          : [
+              { label: 'KVB number', value: vet.registrationNumber },
+              ...(vet.practiceLicenceNumber === null
+                ? []
+                : [{ label: 'Licence', value: vet.practiceLicenceNumber }]),
+              { label: 'Inspections', value: `${vet.inspectionsCompleted} completed` },
+            ]
+      }
+      extraRows={[
+        {
+          icon: 'map-outline',
+          label: 'Assigned wards',
+          hint: 'Where you are authorised to inspect',
+        },
+        {
+          icon: 'shield-checkmark-outline',
+          label: 'Your permissions',
+          hint: 'Verify health and issue permits; not user management',
+        },
       ]}
     />
   );

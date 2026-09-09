@@ -1,19 +1,38 @@
-import { ModuleScreen } from '@/components/ui/ModuleScreen';
-import { RoleAccent } from '@bura/core';
+import { ProfileScreen } from '@/components/profile/ProfileScreen';
+import { MOCK_ACCOUNTS } from '@/api/mock/seed/users';
+import { useProfile } from '@/stores/session';
 
 export default function TraderProfile() {
+  const profile = useProfile();
+  const business = MOCK_ACCOUNTS.find((a) => a.profile.id === profile?.id)?.business;
+
   return (
-    <ModuleScreen
-      title="Profile"
-      subtitle={"Your business account"}
-      accent={RoleAccent.ACCENT}
-      phase={2}
-      rows={[
-        { icon: 'business', title: "Business details", detail: "Name, licence number, KRA PIN and type" },
-        { icon: 'document-attach', title: "Documents", detail: "Submitted for county verification" },
-        { icon: 'star', title: "Ratings", detail: "How sellers have rated you" },
-        { icon: 'card', title: "Payment settings", detail: "M-Pesa number used for purchases" },
-        { icon: 'finger-print', title: "Security", detail: "Biometric unlock, devices and password" },
+    <ProfileScreen
+      details={
+        business === undefined
+          ? []
+          : [
+              { label: 'Business', value: business.businessName },
+              { label: 'Licence', value: business.licenceNumber },
+              { label: 'KRA PIN', value: business.kraPin, sensitive: true },
+              ...(business.unverifiedOfferCeiling === null
+                ? []
+                : [
+                    {
+                      label: 'Offer limit',
+                      value: `KSh ${business.unverifiedOfferCeiling.toLocaleString()} until verified`,
+                    },
+                  ]),
+            ]
+      }
+      extraRows={[
+        {
+          icon: 'document-attach-outline',
+          label: 'Business documents',
+          hint: 'Submitted for county verification',
+        },
+        { icon: 'card-outline', label: 'Payment settings', hint: 'M-Pesa number for purchases' },
+        { icon: 'star-outline', label: 'Ratings', hint: 'How sellers have rated you' },
       ]}
     />
   );

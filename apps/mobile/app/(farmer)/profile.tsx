@@ -1,19 +1,32 @@
-import { ModuleScreen } from '@/components/ui/ModuleScreen';
-import { RoleAccent } from '@bura/core';
+import { ProfileScreen } from '@/components/profile/ProfileScreen';
+import { MOCK_ACCOUNTS } from '@/api/mock/seed/users';
+import { useProfile } from '@/stores/session';
 
 export default function FarmerProfile() {
+  const profile = useProfile();
+  const account = MOCK_ACCOUNTS.find((a) => a.profile.id === profile?.id);
+  const farmer = account?.farmer;
+
   return (
-    <ModuleScreen
-      title="Profile"
-      subtitle={"Your account and settings"}
-      accent={RoleAccent.PRIMARY}
-      phase={2}
-      rows={[
-        { icon: 'person', title: "Personal details", detail: "Name, phone, national ID and ward" },
-        { icon: 'shield-checkmark', title: "Verification status", detail: "Documents submitted to the county" },
-        { icon: 'notifications', title: "Notifications", detail: "Choose what reaches you by SMS and push" },
-        { icon: 'finger-print', title: "Security", detail: "Biometric unlock, devices and password" },
-        { icon: 'help-circle', title: "Help and support", detail: "Guides, FAQ and contact the county" },
+    <ProfileScreen
+      details={
+        farmer === undefined
+          ? []
+          : [
+              { label: 'National ID', value: farmer.nationalId, sensitive: true },
+              {
+                label: 'Herd size',
+                value: `${farmer.declaredHerdSize ?? 0} animals declared`,
+              },
+            ]
+      }
+      extraRows={[
+        {
+          icon: 'cloud-offline-outline',
+          label: 'Offline queue',
+          hint: 'Records waiting to sync',
+        },
+        { icon: 'cash-outline', label: 'Payout number', hint: 'Where M-Pesa sends your sales' },
       ]}
     />
   );
