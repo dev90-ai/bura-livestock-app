@@ -35,10 +35,9 @@ export default function Index() {
     case UserRole.BUYER:
       return <Redirect href="/(buyer)" />;
     case UserRole.ADMIN:
-      // Administrators work in the web console. The mobile view is read-only
-      // and arrives in phase 14; until then, send them back to the welcome
-      // screen rather than into a farmer shell they have no business in.
-      return <Redirect href="/(auth)/welcome" />;
+      // The full console is the web app. This is the read-only mobile view for
+      // oversight in the field.
+      return <Redirect href="/(admin)" />;
     default:
       return <Redirect href="/(auth)/welcome" />;
   }

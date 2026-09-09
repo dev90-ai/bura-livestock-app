@@ -39,6 +39,9 @@ export const en = {
     scan: 'Scan',
     profile: 'Profile',
     myStock: 'My stock',
+    overview: 'Overview',
+    reviews: 'Reviews',
+    registry: 'Registry',
   },
 
   onboarding: {

@@ -1,90 +1,114 @@
 /**
- * The bottom tab bar.
+ * Bottom tab bar pieces.
  *
  * Built on the headless `expo-router/ui` primitives rather than a stock tab
  * navigator, because the centre scan button is not a tab -- it is a raised
- * circular action that overlaps the bar, and it is the signature interaction of
+ * circular action overlapping the bar, and it is the signature interaction of
  * the product (brief 16).
  *
- * The same component serves both roles; only the item list differs.
+ * IMPORTANT -- why this is exported as parts rather than one `<TabBar/>`:
+ *
+ * `Tabs` discovers its screens by walking its own children for a `TabList`, and
+ * `TabList` walks *its* children for `TabTrigger`s. That walk inspects React
+ * elements statically; it does not render them. So a custom component sitting
+ * between `Tabs` and `TabList` hides the triggers entirely, and the navigator
+ * throws "Couldn't find any screens for the navigator".
+ *
+ * `TabList asChild` unwraps exactly one layer -- it reads `children.props.children`
+ * off its single child element -- which is why `TabBarSurface` may wrap the
+ * triggers but nothing else may.
+ *
+ * The layout must therefore read:
+ *
+ *   <Tabs>
+ *     <TabSlot />
+ *     <TabList asChild>
+ *       <TabBarSurface>
+ *         <TabTrigger name="..." href="..." asChild><TabButton .../></TabTrigger>
+ *       </TabBarSurface>
+ *     </TabList>
+ *   </Tabs>
  */
 
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { Text } from '@/components/ui/Text';
 import { Ionicons } from '@expo/vector-icons';
 import type { Theme } from '@bura/core';
-import type { Href } from 'expo-router';
-import { TabList, TabTrigger } from 'expo-router/ui';
 import * as Haptics from 'expo-haptics';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type GestureResponderEvent,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import type { Ref } from 'react';
 
-export interface TabItem {
-  /** Route name, matching the file in the group. */
-  readonly name: string;
-  readonly href: Href;
-  readonly icon: keyof typeof Ionicons.glyphMap;
-  readonly iconActive: keyof typeof Ionicons.glyphMap;
-  readonly labelKey: string;
+/**
+ * Props injected by `asChild`. Radix's Slot merges these onto the child and
+ * forwards a ref, so every part below accepts and spreads them.
+ */
+interface SlotProps {
+  isFocused?: boolean;
+  onPress?: (event: GestureResponderEvent) => void;
+  onLongPress?: (event: GestureResponderEvent) => void;
+  style?: StyleProp<ViewStyle>;
+  ref?: Ref<View>;
 }
 
-export interface TabBarProps {
-  /** Exactly four items; the scan button is inserted between the second and third. */
-  readonly items: readonly TabItem[];
-  readonly scanHref: Href;
-}
+/* ------------------------------------------------------------------ *
+ * The bar itself
+ * ------------------------------------------------------------------ */
 
-export function TabBar({ items, scanHref }: TabBarProps) {
+export function TabBarSurface({
+  children,
+  style,
+  ref,
+  ...rest
+}: SlotProps & { children?: ReactNode }) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
 
-  const left = items.slice(0, 2);
-  const right = items.slice(2);
-
   return (
-    <View style={styles.wrapper}>
-      <TabList asChild>
-        <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-          {left.map((item) => (
-            <TabTrigger key={item.name} name={item.name} href={item.href} asChild>
-              <TabButton item={item} />
-            </TabTrigger>
-          ))}
-
-          <TabTrigger name="scan" href={scanHref} asChild>
-            <ScanButton />
-          </TabTrigger>
-
-          {right.map((item) => (
-            <TabTrigger key={item.name} name={item.name} href={item.href} asChild>
-              <TabButton item={item} />
-            </TabTrigger>
-          ))}
-        </View>
-      </TabList>
+    <View
+      ref={ref}
+      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }, style]}
+      {...rest}
+    >
+      {children}
     </View>
   );
 }
 
-/**
- * Props injected by `TabTrigger asChild`. `isFocused` is supplied by the
- * router; everything else is standard Pressable plumbing.
- */
-interface TriggerSlotProps {
-  isFocused?: boolean;
-  onPress?: (event: unknown) => void;
-  onLongPress?: (event: unknown) => void;
-  ref?: Ref<View>;
+/* ------------------------------------------------------------------ *
+ * An ordinary tab
+ * ------------------------------------------------------------------ */
+
+export interface TabButtonProps extends SlotProps {
+  icon: keyof typeof Ionicons.glyphMap;
+  iconActive: keyof typeof Ionicons.glyphMap;
+  /** i18n key for the label beneath the icon. */
+  labelKey: string;
 }
 
-function TabButton({ item, isFocused = false, ref, ...rest }: TriggerSlotProps & { item: TabItem }) {
+export function TabButton({
+  icon,
+  iconActive,
+  labelKey,
+  isFocused = false,
+  style,
+  ref,
+  ...rest
+}: TabButtonProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
 
-  const label = t(item.labelKey);
+  const label = t(labelKey);
   const color = isFocused ? theme.colors.actionPrimary : theme.colors.textMuted;
 
   return (
@@ -93,31 +117,33 @@ function TabButton({ item, isFocused = false, ref, ...rest }: TriggerSlotProps &
       accessibilityRole="tab"
       accessibilityState={{ selected: isFocused }}
       accessibilityLabel={label}
-      style={styles.tab}
+      style={[styles.tab, style]}
       {...rest}
     >
-      <Ionicons name={isFocused ? item.iconActive : item.icon} size={24} color={color} />
-      <Text
-        variant="caption"
-        numberOfLines={1}
-        style={[styles.tabLabel, { color }]}
-        // The icon is decorative here; the Pressable already carries the label.
-        accessibilityElementsHidden
-      >
+      <Ionicons name={isFocused ? iconActive : icon} size={24} color={color} />
+      <Text variant="caption" numberOfLines={1} style={[styles.tabLabel, { color }]}>
         {label}
       </Text>
     </Pressable>
   );
 }
 
+/* ------------------------------------------------------------------ *
+ * The raised scan action
+ * ------------------------------------------------------------------ */
+
 /**
- * The raised scan button.
- *
- * Sits in the centre, overlapping the bar, in primary green with the ochre
- * accent ring. Haptics fire on press because this button is used one-handed
- * while holding an animal, often without looking at the screen.
+ * Sits in the centre, overlapping the bar, in primary green with an ochre ring
+ * when active. Haptics fire on press because this is used one-handed while
+ * holding an animal, often without looking at the screen.
  */
-function ScanButton({ isFocused = false, onPress, ref, ...rest }: TriggerSlotProps) {
+export function ScanButton({
+  isFocused = false,
+  onPress,
+  style,
+  ref,
+  ...rest
+}: SlotProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const { t } = useTranslation();
@@ -145,6 +171,7 @@ function ScanButton({ isFocused = false, onPress, ref, ...rest }: TriggerSlotPro
               : theme.colors.actionPrimary,
             borderColor: isFocused ? theme.colors.accent : 'transparent',
           },
+          style,
         ]}
         {...rest}
       >
@@ -161,9 +188,6 @@ const SCAN_BUTTON_SIZE = 60;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    wrapper: {
-      backgroundColor: theme.colors.surface,
-    },
     bar: {
       flexDirection: 'row',
       alignItems: 'flex-end',
@@ -199,7 +223,7 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 3,
-      // Lift the button above the bar so it reads as the primary action.
+      // Lift above the bar so it reads as the primary action.
       marginTop: -(SCAN_BUTTON_SIZE / 2) - theme.spacing.xs,
       ...theme.elevation.floating,
     },

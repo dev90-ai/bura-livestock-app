@@ -218,25 +218,11 @@ function DemoAccounts({
           onPress={() => onPick(account.phone, account.password)}
           style={({ pressed }) => [styles.demoRow, pressed && styles.demoRowPressed]}
         >
-          <View
-            style={[
-              styles.demoAvatar,
-              {
-                backgroundColor:
-                  account.role === UserRole.FARMER
-                    ? theme.colors.actionPrimaryTint
-                    : theme.colors.processingTint,
-              },
-            ]}
-          >
+          <View style={[styles.demoAvatar, { backgroundColor: roleTint(account.role, theme) }]}>
             <Ionicons
-              name={account.role === UserRole.FARMER ? 'leaf' : 'business'}
+              name={roleIcon(account.role)}
               size={18}
-              color={
-                account.role === UserRole.FARMER
-                  ? theme.colors.actionPrimary
-                  : theme.colors.processing
-              }
+              color={roleColor(account.role, theme)}
             />
           </View>
 
@@ -266,6 +252,39 @@ function DemoAccounts({
       ))}
     </View>
   );
+}
+
+function roleIcon(role: UserRole): keyof typeof Ionicons.glyphMap {
+  switch (role) {
+    case UserRole.FARMER:
+      return 'leaf';
+    case UserRole.BUYER:
+      return 'business';
+    case UserRole.ADMIN:
+      return 'shield-checkmark';
+  }
+}
+
+function roleColor(role: UserRole, theme: Theme): string {
+  switch (role) {
+    case UserRole.FARMER:
+      return theme.colors.actionPrimary;
+    case UserRole.BUYER:
+      return theme.colors.processing;
+    case UserRole.ADMIN:
+      return theme.colors.accentText;
+  }
+}
+
+function roleTint(role: UserRole, theme: Theme): string {
+  switch (role) {
+    case UserRole.FARMER:
+      return theme.colors.actionPrimaryTint;
+    case UserRole.BUYER:
+      return theme.colors.processingTint;
+    case UserRole.ADMIN:
+      return theme.colors.accentTint;
+  }
 }
 
 const createStyles = (theme: Theme) =>

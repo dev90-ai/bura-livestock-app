@@ -44,6 +44,9 @@ export const sw: TranslationSchema = {
     scan: 'Skani',
     profile: 'Wasifu',
     myStock: 'Mifugo yangu',
+    overview: 'Muhtasari',
+    reviews: 'Ukaguzi',
+    registry: 'Daftari',
   },
 
   onboarding: {

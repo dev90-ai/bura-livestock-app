@@ -7,6 +7,7 @@
 
 module.exports = {
   preset: 'jest-expo',
+  setupFiles: ['<rootDir>/jest.setup.js'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@bura/core$': '<rootDir>/../../packages/core/src/index.ts',

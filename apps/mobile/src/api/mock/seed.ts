@@ -12,6 +12,7 @@
 
 import {
   AccountStatus,
+  AdminScope,
   BusinessType,
   Language,
   UserRole,
@@ -184,6 +185,43 @@ export const MOCK_ACCOUNTS: readonly MockAccount[] = [
       updatedAt: NOW,
     },
   },
+  {
+    password: 'Admin123',
+    profile: baseProfile(5, {
+      role: UserRole.ADMIN,
+      adminScope: AdminScope.COUNTY_ADMIN,
+      fullName: 'Grace Wanjiku',
+      phone: '+254756789012',
+      email: 'g.wanjiku@tanariver.go.ke',
+      emailVerifiedAt: NOW,
+      locationPath: {
+        county: 'Tana River',
+        subCounty: null,
+        ward: null,
+        village: null,
+      },
+    }),
+  },
+  {
+    password: 'Vet12345',
+    profile: baseProfile(6, {
+      role: UserRole.ADMIN,
+      // A veterinary officer is an administrator with a restricted permission
+      // set, never a fourth account type (brief 3.3). They verify health, issue
+      // permits and raise outbreak alerts, but cannot manage users or settings.
+      adminScope: AdminScope.VET_OFFICER,
+      fullName: 'Dr Omar Hassan',
+      phone: '+254767890123',
+      email: 'o.hassan@tanariver.go.ke',
+      emailVerifiedAt: NOW,
+      locationPath: {
+        county: 'Tana River',
+        subCounty: 'Galole',
+        ward: null,
+        village: null,
+      },
+    }),
+  },
 ];
 
 /** Shown on the login screen so the demo accounts are discoverable. */
@@ -196,11 +234,23 @@ export interface DemoCredential {
   readonly verified: boolean;
 }
 
+const ADMIN_SCOPE_LABEL: Readonly<Record<AdminScope, string>> = {
+  SUPER_ADMIN: 'System administrator',
+  COUNTY_ADMIN: 'County administrator',
+  VET_OFFICER: 'Veterinary officer',
+};
+
+function describe(account: MockAccount): string {
+  if (account.profile.adminScope !== null) {
+    return ADMIN_SCOPE_LABEL[account.profile.adminScope];
+  }
+  if (account.business !== undefined) return account.business.businessName;
+  return `${account.farmer?.declaredHerdSize ?? 0} animals · ${account.profile.locationPath?.ward ?? ''} ward`;
+}
+
 export const DEMO_CREDENTIALS: readonly DemoCredential[] = MOCK_ACCOUNTS.map((account) => ({
   label: account.profile.fullName,
-  subtitle:
-    account.business?.businessName ??
-    `${account.farmer?.declaredHerdSize ?? 0} animals · ${account.profile.locationPath?.ward ?? ''} ward`,
+  subtitle: describe(account),
   phone: account.profile.phone,
   password: account.password,
   role: account.profile.role,

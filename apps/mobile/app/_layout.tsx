@@ -93,6 +93,7 @@ export default function RootLayout() {
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(farmer)" />
         <Stack.Screen name="(buyer)" />
+        <Stack.Screen name="(admin)" />
       </Stack>
     </AppProviders>
   );

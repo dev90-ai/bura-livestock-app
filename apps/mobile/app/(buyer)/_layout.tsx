@@ -6,45 +6,40 @@
  * position because buying is this role's primary activity.
  */
 
-import { TabBar, type TabItem } from '@/components/navigation/TabBar';
-import { Tabs, TabSlot } from 'expo-router/ui';
-
-const BUYER_TABS: readonly TabItem[] = [
-  {
-    name: 'index',
-    href: '/(buyer)',
-    icon: 'home-outline',
-    iconActive: 'home',
-    labelKey: 'nav.home',
-  },
-  {
-    name: 'marketplace',
-    href: '/(buyer)/marketplace',
-    icon: 'storefront-outline',
-    iconActive: 'storefront',
-    labelKey: 'nav.marketplace',
-  },
-  {
-    name: 'stock',
-    href: '/(buyer)/stock',
-    icon: 'cube-outline',
-    iconActive: 'cube',
-    labelKey: 'nav.myStock',
-  },
-  {
-    name: 'profile',
-    href: '/(buyer)/profile',
-    icon: 'person-outline',
-    iconActive: 'person',
-    labelKey: 'nav.profile',
-  },
-];
+import { ScanButton, TabBarSurface, TabButton } from '@/components/navigation/TabBar';
+import { Tabs, TabList, TabSlot, TabTrigger } from 'expo-router/ui';
 
 export default function BuyerLayout() {
   return (
     <Tabs>
       <TabSlot />
-      <TabBar items={BUYER_TABS} scanHref="/(buyer)/scan" />
+      <TabList asChild>
+        <TabBarSurface>
+          <TabTrigger name="home" href="/(buyer)" asChild>
+            <TabButton icon="home-outline" iconActive="home" labelKey="nav.home" />
+          </TabTrigger>
+
+          <TabTrigger name="marketplace" href="/(buyer)/marketplace" asChild>
+            <TabButton
+              icon="storefront-outline"
+              iconActive="storefront"
+              labelKey="nav.marketplace"
+            />
+          </TabTrigger>
+
+          <TabTrigger name="scan" href="/(buyer)/scan" asChild>
+            <ScanButton />
+          </TabTrigger>
+
+          <TabTrigger name="stock" href="/(buyer)/stock" asChild>
+            <TabButton icon="cube-outline" iconActive="cube" labelKey="nav.myStock" />
+          </TabTrigger>
+
+          <TabTrigger name="profile" href="/(buyer)/profile" asChild>
+            <TabButton icon="person-outline" iconActive="person" labelKey="nav.profile" />
+          </TabTrigger>
+        </TabBarSurface>
+      </TabList>
     </Tabs>
   );
 }

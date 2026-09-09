@@ -57,8 +57,17 @@ export const useProfile = () => useSessionStore((s) => s.profile);
 export const useRole = () => useSessionStore((s) => s.profile?.role ?? null);
 
 /** The route group a signed-in role belongs in. */
-export function homeRouteForRole(role: UserRole | null): '/(farmer)' | '/(buyer)' {
-  // Administrators work in the web console; the read-only mobile view is phase
-  // 14. Until then they land in the buyer shell rather than nowhere.
-  return role === UserRole.FARMER ? '/(farmer)' : '/(buyer)';
+export function homeRouteForRole(
+  role: UserRole | null,
+): '/(farmer)' | '/(buyer)' | '/(admin)' {
+  switch (role) {
+    case UserRole.FARMER:
+      return '/(farmer)';
+    case UserRole.ADMIN:
+      // The full console is the web app (phase 14). This is the read-only
+      // mobile view the brief allows for oversight in the field.
+      return '/(admin)';
+    default:
+      return '/(buyer)';
+  }
 }
