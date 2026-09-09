@@ -1,19 +1,18 @@
-import { ModuleScreen } from '@/components/ui/ModuleScreen';
-import { RoleAccent } from '@bura/core';
+/**
+ * Trader scan tab. Scanning beside the animal before money moves is this
+ * role's core act, so it is the raised centre button rather than a push.
+ */
+
+import { ScanScreen } from '@/components/scan/ScanScreen';
+import { useRouter } from 'expo-router';
 
 export default function TraderScan() {
+  const router = useRouter();
+
   return (
-    <ModuleScreen
-      title="Scan a tag"
-      subtitle={"Verify an animal before you buy"}
-      accent={RoleAccent.ACCENT}
-      phase={5}
-      rows={[
-        { icon: 'shield-checkmark', title: "Confirm identity and health", detail: "Before any money changes hands" },
-        { icon: 'alert-circle', title: "Stolen registry check", detail: "An unmissable warning if flagged" },
-        { icon: 'eye-off', title: "Owner details masked", detail: "A masked name only, never a phone number" },
-        { icon: 'bag-check', title: "Confirm receipt", detail: "Complete the handover on collection" },
-      ]}
+    <ScanScreen
+      subtitle="Verify an animal before you buy"
+      onResolved={(code) => router.push(`/animal/${code}`)}
     />
   );
 }

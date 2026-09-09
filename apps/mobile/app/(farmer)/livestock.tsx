@@ -77,7 +77,7 @@ export default function FarmerLivestock() {
         subtitle={`${herd.length} animals registered`}
         actionIcon="add"
         actionLabel="Register animal"
-        onAction={() => router.push('/(farmer)/register')}
+        onAction={() => router.push('/register')}
       />
 
       <View style={styles.controls}>
@@ -126,7 +126,7 @@ export default function FarmerLivestock() {
             {...(query === ''
               ? {
                   actionLabel: 'Register animal',
-                  onAction: () => router.push('/(farmer)/register'),
+                  onAction: () => router.push('/register'),
                 }
               : {})}
           />

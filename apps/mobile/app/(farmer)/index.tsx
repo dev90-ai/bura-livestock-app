@@ -91,13 +91,13 @@ export default function FarmerHome() {
                 label: 'Register animal',
                 icon: 'add-circle',
                 primary: true,
-                onPress: () => router.push('/(farmer)/register'),
+                onPress: () => router.push('/register'),
               },
               {
                 key: 'scan',
                 label: 'Scan QR',
                 icon: 'qr-code',
-                onPress: () => router.push('/(farmer)/scan'),
+                onPress: () => router.push('/scan'),
               },
             ]}
           />

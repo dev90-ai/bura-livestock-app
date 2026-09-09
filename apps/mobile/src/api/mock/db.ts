@@ -9,8 +9,15 @@
  */
 
 import { MOCK_ACCOUNTS, uid } from './seed/users';
+import { BREEDS, wardName } from './seed/reference';
 import { generateAnimals, type SeededAnimal } from './seed/animals';
-import { AnimalStatus, UserRole, VerificationStatus, type Uuid } from '@bura/core';
+import {
+  AnimalStatus,
+  UserRole,
+  VerificationStatus,
+  formatAnimalCode,
+  type Uuid,
+} from '@bura/core';
 
 /* ------------------------------------------------------------------ *
  * Animals
@@ -32,16 +39,84 @@ export const ALL_ANIMALS: readonly SeededAnimal[] = MOCK_ACCOUNTS.filter(
   ),
 );
 
+/**
+ * Animals registered during this session, newest first.
+ *
+ * Kept separate from the generated herd so a reload restores a clean demo
+ * rather than accumulating test records forever.
+ */
+const REGISTERED: SeededAnimal[] = [];
+
 export function animalsOf(ownerId: Uuid): readonly SeededAnimal[] {
-  return ALL_ANIMALS.filter((a) => a.ownerId === ownerId);
+  return [
+    ...REGISTERED.filter((a) => a.ownerId === ownerId),
+    ...ALL_ANIMALS.filter((a) => a.ownerId === ownerId),
+  ];
+}
+
+export interface RegisterAnimalInput {
+  readonly ownerId: Uuid;
+  readonly speciesKey: string;
+  readonly breedId: Uuid;
+  readonly sex: SeededAnimal['sex'];
+  readonly estimatedAgeMonths: number;
+  readonly weightKg: number | null;
+  readonly colourMarkings: string;
+  readonly distinguishingFeatures: string | null;
+  readonly locationId: Uuid;
+}
+
+/**
+ * Mint a new animal.
+ *
+ * The code comes from the same per-species counter the generated herd used, so
+ * sequences never collide — mirroring the PostgreSQL sequence that will issue
+ * them inside the registering transaction. This lives behind the API boundary
+ * on purpose: a client that could choose its own animal ID could impersonate
+ * an existing tag.
+ */
+export function registerAnimal(input: RegisterAnimalInput): SeededAnimal {
+  counters[input.speciesKey] = (counters[input.speciesKey] ?? 0) + 1;
+  const code = formatAnimalCode(
+    input.speciesKey as Parameters<typeof formatAnimalCode>[0],
+    counters[input.speciesKey] as number,
+  );
+
+  const animal: SeededAnimal = {
+    id: `new0an1m-0000-4000-8000-${String(REGISTERED.length + 1).padStart(12, '0')}` as Uuid,
+    code,
+    ownerId: input.ownerId,
+    speciesKey: input.speciesKey,
+    breedName: BREEDS.find((b) => b.id === input.breedId)?.name ?? null,
+    sex: input.sex,
+    // A new animal is REGISTERED and unverified: it cannot be listed until a
+    // veterinary officer clears it.
+    status: AnimalStatus.REGISTERED,
+    verificationStatus: VerificationStatus.UNVERIFIED,
+    estimatedAgeMonths: input.estimatedAgeMonths,
+    weightKg: input.weightKg,
+    primaryPhotoUrl: null,
+    wardName: wardName(input.locationId),
+    locationId: input.locationId,
+    colourMarkings: input.colourMarkings,
+    distinguishingFeatures: input.distinguishingFeatures,
+    registeredAt: new Date().toISOString(),
+    askingPrice: null,
+  };
+
+  REGISTERED.unshift(animal);
+  return animal;
 }
 
 export function animalByCode(code: string): SeededAnimal | undefined {
-  return ALL_ANIMALS.find((a) => a.code === code.toUpperCase());
+  const wanted = code.trim().toUpperCase();
+  return (
+    REGISTERED.find((a) => a.code === wanted) ?? ALL_ANIMALS.find((a) => a.code === wanted)
+  );
 }
 
 export function animalById(id: Uuid): SeededAnimal | undefined {
-  return ALL_ANIMALS.find((a) => a.id === id);
+  return REGISTERED.find((a) => a.id === id) ?? ALL_ANIMALS.find((a) => a.id === id);
 }
 
 /** Everything currently on the marketplace, newest first. */

@@ -107,6 +107,8 @@ export default function RootLayout() {
             Pushing from here also covers the tab bar, which is the behaviour
             a detail screen should have. */}
         <Stack.Screen name="animal/[code]" />
+        <Stack.Screen name="register" />
+        <Stack.Screen name="scan" />
       </Stack>
     </AppProviders>
   );
