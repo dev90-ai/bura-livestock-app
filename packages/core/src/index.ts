@@ -69,6 +69,9 @@ export {
 } from './domain/machines/animal';
 export type { AnimalEligibilitySnapshot, Eligibility } from './domain/machines/animal';
 
+/* Validation schemas, shared with the server */
+export * from './schemas';
+
 /* API contract */
 export * from './api';
 

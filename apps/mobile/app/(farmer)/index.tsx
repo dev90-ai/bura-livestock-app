@@ -10,8 +10,9 @@ import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
+import { useLogout } from '@/features/auth/useAuth';
 import { setLanguage } from '@/i18n';
-import { useProfile, useSessionStore } from '@/stores/session';
+import { useProfile } from '@/stores/session';
 import { useTheme, useThemePreference, useThemedStyles } from '@/theme/ThemeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -31,7 +32,7 @@ export default function FarmerHome() {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const profile = useProfile();
-  const signOut = useSessionStore((s) => s.signOut);
+  const logout = useLogout();
   const { preference, setPreference } = useThemePreference();
   const { t, i18n } = useTranslation();
 
@@ -55,7 +56,7 @@ export default function FarmerHome() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Sign out"
-            onPress={signOut}
+            onPress={() => logout.mutate()}
             style={styles.headerAction}
           >
             <Ionicons name="log-out-outline" size={22} color={theme.colors.textOnBrand} />

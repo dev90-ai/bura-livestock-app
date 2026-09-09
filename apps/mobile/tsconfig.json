@@ -3,6 +3,11 @@
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    // Declared explicitly: in a workspace the @types packages hoist to the repo
+    // root, and relying on automatic discovery from this nested directory is
+    // fragile. `typeRoots` points at the hoisted location.
+    "typeRoots": ["../../node_modules/@types", "./node_modules/@types"],
+    "types": ["jest"],
     "paths": {
       "@/*": ["./src/*"],
       "@bura/core": ["../../packages/core/src/index.ts"],

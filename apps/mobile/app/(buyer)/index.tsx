@@ -11,7 +11,8 @@ import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
-import { useProfile, useSessionStore } from '@/stores/session';
+import { useLogout } from '@/features/auth/useAuth';
+import { useProfile } from '@/stores/session';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -29,7 +30,7 @@ export default function BuyerHome() {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const profile = useProfile();
-  const signOut = useSessionStore((s) => s.signOut);
+  const logout = useLogout();
 
   return (
     <Screen scroll bleed>
@@ -49,7 +50,7 @@ export default function BuyerHome() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Sign out"
-            onPress={signOut}
+            onPress={() => logout.mutate()}
             style={styles.headerAction}
           >
             <Ionicons name="log-out-outline" size={22} color={theme.colors.textOnBrand} />

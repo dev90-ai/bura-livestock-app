@@ -3,21 +3,17 @@
  *
  * The visual treatment of brief 4: a full-bleed deep-green header carrying the
  * brand, with a white sheet overlapping it on rounded top corners. The language
- * toggle is here, before login, because a farmer who reads only Kiswahili must
- * be able to switch before they meet their first form.
- *
- * PHASE 1: the two role buttons at the bottom are a scaffold for walking the
- * navigation shell. Phase 2 replaces them with the real sign-up and login flow,
- * and the role is chosen on a dedicated selection screen instead.
+ * toggle sits here, before login, because a farmer who reads only Kiswahili
+ * must be able to switch before meeting their first form.
  */
 
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { setLanguage } from '@/i18n';
-import { useSessionStore } from '@/stores/session';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { Ionicons } from '@expo/vector-icons';
-import { Language, UserRole, type Theme } from '@bura/core';
+import { Language, type Theme } from '@bura/core';
+import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +22,7 @@ export default function Welcome() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const signInAs = useSessionStore((s) => s.signInAs);
+  const router = useRouter();
   const { t, i18n } = useTranslation();
 
   return (
@@ -39,10 +35,7 @@ export default function Welcome() {
               accessibilityRole="radio"
               accessibilityState={{ selected: i18n.language === code }}
               onPress={() => void setLanguage(code)}
-              style={[
-                styles.languageChip,
-                i18n.language === code && styles.languageChipActive,
-              ]}
+              style={[styles.languageChip, i18n.language === code && styles.languageChipActive]}
             >
               <Text variant="captionMedium" color="onBrand">
                 {code === Language.EN ? 'English' : 'Kiswahili'}
@@ -79,42 +72,24 @@ export default function Welcome() {
         </Text>
 
         <View style={styles.actions}>
-          <Button label={t('onboarding.getStarted')} onPress={() => {}} disabled />
+          <Button
+            label={t('onboarding.getStarted')}
+            icon="person-add-outline"
+            onPress={() => router.push('/(auth)/role-select')}
+          />
           <Button
             label={t('onboarding.haveAccount')}
             variant="secondary"
-            onPress={() => {}}
-            disabled
+            onPress={() => router.push('/(auth)/login')}
           />
         </View>
 
-        <View style={styles.scaffold}>
-          <View style={styles.scaffoldHeader}>
-            <Ionicons name="construct-outline" size={15} color={theme.colors.accentText} />
-            <Text variant="captionMedium" color="accent">
-              Phase 1 preview
-            </Text>
-          </View>
-          <Text variant="caption" color="secondary" style={styles.scaffoldBody}>
-            Sign-up and login arrive in phase 2. For now, open either shell to walk the
-            navigation, theme and tab bar.
+        <View style={styles.footerNote}>
+          <Ionicons name="shield-checkmark-outline" size={15} color={theme.colors.textMuted} />
+          <Text variant="caption" color="muted" style={styles.footerText}>
+            A county platform for Tana River. Your national ID and phone number are visible
+            only to you and the county administrator.
           </Text>
-          <View style={styles.scaffoldActions}>
-            <Button
-              label="Open farmer shell"
-              variant="ghost"
-              size="medium"
-              icon="leaf-outline"
-              onPress={() => signInAs(UserRole.FARMER)}
-            />
-            <Button
-              label="Open trader shell"
-              variant="ghost"
-              size="medium"
-              icon="business-outline"
-              onPress={() => signInAs(UserRole.BUYER)}
-            />
-          </View>
         </View>
       </ScrollView>
     </View>
@@ -181,25 +156,13 @@ const createStyles = (theme: Theme) =>
       marginTop: theme.spacing.xxl,
       gap: theme.spacing.md,
     },
-    scaffold: {
-      marginTop: theme.spacing.xxxl,
-      padding: theme.spacing.lg,
-      borderRadius: theme.radius.lg,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.background,
-    },
-    scaffoldHeader: {
+    footerNote: {
       flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing.xxxl,
+      paddingRight: theme.spacing.lg,
     },
-    scaffoldBody: {
-      marginTop: theme.spacing.xs,
-    },
-    scaffoldActions: {
-      marginTop: theme.spacing.md,
-      gap: theme.spacing.xs,
+    footerText: {
+      flex: 1,
     },
   });

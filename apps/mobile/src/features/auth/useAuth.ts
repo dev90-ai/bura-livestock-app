@@ -1,0 +1,75 @@
+/**
+ * Auth mutations.
+ *
+ * All business logic for signing in and out lives here, not in screens. A
+ * screen calls a mutation and renders its state; it never touches the API
+ * client or the session store directly.
+ */
+
+import { api } from '@/api/client';
+import { queryClient } from '@/services/queryClient';
+import { useSessionStore } from '@/stores/session';
+import { useMutation } from '@tanstack/react-query';
+import type {
+  LoginRequest,
+  Session,
+  SignUpRequest,
+  SignUpResult,
+  VerifyOtpRequest,
+} from '@bura/core';
+
+export function useLogin() {
+  const signIn = useSessionStore((s) => s.signIn);
+
+  return useMutation<Session, unknown, LoginRequest>({
+    mutationFn: (request) => api.auth.login(request),
+    onSuccess: (session) => {
+      signIn(session.profile);
+    },
+  });
+}
+
+export function useSignUp() {
+  return useMutation<SignUpResult, unknown, SignUpRequest>({
+    mutationFn: (request) => api.auth.signUp(request),
+  });
+}
+
+export function useVerifyOtp() {
+  const signIn = useSessionStore((s) => s.signIn);
+
+  return useMutation<Session, unknown, VerifyOtpRequest>({
+    mutationFn: (request) => api.auth.verifyOtp(request),
+    onSuccess: (session) => {
+      signIn(session.profile);
+    },
+  });
+}
+
+export function useResendOtp() {
+  return useMutation({
+    mutationFn: (challengeId: string) => api.auth.resendOtp(challengeId),
+  });
+}
+
+export function useRequestPasswordReset() {
+  return useMutation({
+    mutationFn: (identifier: string) => api.auth.requestPasswordReset(identifier),
+  });
+}
+
+export function useLogout() {
+  const signOut = useSessionStore((s) => s.signOut);
+
+  return useMutation({
+    mutationFn: () => api.auth.logout(),
+    // Sign out locally even if the network call fails. Leaving a user stuck in
+    // a session they asked to end would be worse than a stale server session.
+    onSettled: () => {
+      signOut();
+      // Drop every cached query: the next user of this device must not see the
+      // previous user's herd.
+      queryClient.clear();
+    },
+  });
+}

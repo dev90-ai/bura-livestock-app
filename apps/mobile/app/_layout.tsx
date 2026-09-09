@@ -1,15 +1,24 @@
 /**
  * Root layout.
  *
- * Owns everything that must exist before any screen renders: fonts, the
- * persisted query cache, the theme, and the language preference. The splash
- * screen is held until all of it is ready, so the first frame a user sees is
- * the real interface rather than a flash of unstyled text.
+ * Owns everything that must exist before any screen renders -- fonts, the
+ * persisted query cache, the theme, the language -- and holds the splash screen
+ * until all of it is ready, so the first frame is the real interface rather
+ * than a flash of unstyled text.
+ *
+ * It also owns the navigation guard. Screens never call `router.replace` to
+ * move between the auth flow and the app: they change session state, and the
+ * guard reacts. That keeps "where am I allowed to be" in exactly one place.
+ *
+ * The guard is convenience, not security. The server decides what each role may
+ * read and write; a patched client that forced its way into a shell would still
+ * be refused by RLS on every request (brief 13).
  */
 
+import { api } from '@/api/client';
 import { AppProviders } from '@/providers/AppProviders';
 import { restoreStoredLanguage } from '@/i18n';
-import { useSessionStore } from '@/stores/session';
+import { homeRouteForRole, useSessionStore } from '@/stores/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
   Inter_400Regular,
@@ -18,7 +27,7 @@ import {
 } from '@expo-google-fonts/inter';
 import { Sora_600SemiBold, Sora_700Bold } from '@expo-google-fonts/sora';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
@@ -43,10 +52,18 @@ export default function RootLayout() {
     async function bootstrap() {
       await restoreStoredLanguage();
 
-      // PHASE 1: no persisted credentials to read yet. Phase 2 replaces this
-      // with a real read from expo-secure-store followed by a token refresh.
+      // Restore a session from secure storage. A failure here means signed
+      // out, which is an ordinary state rather than an error worth surfacing.
+      let profile = null;
+      try {
+        const session = await api.auth.getCurrentSession();
+        profile = session?.profile ?? null;
+      } catch {
+        profile = null;
+      }
+
       if (!cancelled) {
-        setHydrated(null);
+        setHydrated(profile);
         setBootstrapped(true);
       }
     }
@@ -57,8 +74,8 @@ export default function RootLayout() {
     };
   }, [setHydrated]);
 
-  // A missing font is not worth a blank app -- log it and fall through to the
-  // system font rather than trapping the user on the splash screen forever.
+  // A missing font is not worth a blank app: log it and fall through to the
+  // system font rather than trapping the user on the splash screen.
   const ready = bootstrapped && (fontsLoaded || fontError !== null);
 
   const onLayout = useCallback(() => {
@@ -70,6 +87,7 @@ export default function RootLayout() {
   return (
     <AppProviders onLayout={onLayout}>
       <ThemedStatusBar />
+      <NavigationGuard />
       <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />
@@ -78,6 +96,44 @@ export default function RootLayout() {
       </Stack>
     </AppProviders>
   );
+}
+
+/**
+ * Keeps the current route consistent with session state.
+ *
+ * Renders nothing. It reacts to `status` changing, which is what makes signing
+ * in from any screen navigate without that screen knowing where to go.
+ */
+function NavigationGuard() {
+  const router = useRouter();
+  const segments = useSegments();
+  const status = useSessionStore((s) => s.status);
+  const role = useSessionStore((s) => s.profile?.role ?? null);
+
+  useEffect(() => {
+    if (status === 'hydrating') return;
+
+    const group = segments[0];
+    const inAuthFlow = group === '(auth)';
+    // The entry route redirects on its own; interfering would race it.
+    const atEntry = group === undefined;
+
+    if (status === 'signedIn' && (inAuthFlow || atEntry)) {
+      router.replace(homeRouteForRole(role));
+      return;
+    }
+
+    if (status === 'signedOut' && !inAuthFlow && !atEntry) {
+      router.replace('/(auth)/welcome');
+      return;
+    }
+
+    if (status === 'pendingVerification' && !inAuthFlow) {
+      router.replace('/(auth)/welcome');
+    }
+  }, [status, role, segments, router]);
+
+  return null;
 }
 
 /** Status bar style follows the theme rather than being fixed per screen. */
