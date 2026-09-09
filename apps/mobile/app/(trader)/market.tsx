@@ -1,19 +1,142 @@
-import { ModuleScreen } from '@/components/ui/ModuleScreen';
-import { RoleAccent } from '@bura/core';
+/**
+ * Trader — the marketplace.
+ *
+ * Every animal currently listed, with the filters a buyer actually uses:
+ * species, verification, and price band. Unverified animals are shown but
+ * marked, because a buyer should be able to see what exists and understand why
+ * it carries more risk.
+ */
+
+import { MARKET_ANIMALS } from '@/api/mock/db';
+import { AnimalRow } from '@/components/livestock/AnimalRow';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { FilterChips, ScreenHeader, SearchBar } from '@/components/ui/ListKit';
+import { Text } from '@/components/ui/Text';
+import { useThemedStyles } from '@/theme/ThemeProvider';
+import { VerificationStatus, type Theme } from '@bura/core';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
+
+type Filter = 'ALL' | 'CATTLE' | 'GOAT' | 'SHEEP' | 'CAMEL' | 'VERIFIED' | 'UNDER_50K';
 
 export default function TraderMarket() {
+  const styles = useThemedStyles(createStyles);
+  const router = useRouter();
+
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('ALL');
+
+  const counts = useMemo(
+    () => ({
+      ALL: MARKET_ANIMALS.length,
+      CATTLE: MARKET_ANIMALS.filter((a) => a.speciesKey === 'CATTLE').length,
+      GOAT: MARKET_ANIMALS.filter((a) => a.speciesKey === 'GOAT').length,
+      SHEEP: MARKET_ANIMALS.filter((a) => a.speciesKey === 'SHEEP').length,
+      CAMEL: MARKET_ANIMALS.filter((a) => a.speciesKey === 'CAMEL').length,
+      VERIFIED: MARKET_ANIMALS.filter(
+        (a) => a.verificationStatus === VerificationStatus.VERIFIED,
+      ).length,
+      UNDER_50K: MARKET_ANIMALS.filter((a) => (a.askingPrice ?? 0) < 50_000).length,
+    }),
+    [],
+  );
+
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return MARKET_ANIMALS.filter((a) => {
+      if (needle !== '') {
+        const hay = [a.code, a.breedName, a.wardName].filter(Boolean).join(' ').toLowerCase();
+        if (!hay.includes(needle)) return false;
+      }
+      switch (filter) {
+        case 'VERIFIED':
+          return a.verificationStatus === VerificationStatus.VERIFIED;
+        case 'UNDER_50K':
+          return (a.askingPrice ?? 0) < 50_000;
+        case 'ALL':
+          return true;
+        default:
+          return a.speciesKey === filter;
+      }
+    });
+  }, [query, filter]);
+
+  const totalValue = useMemo(
+    () => visible.reduce((sum, a) => sum + (a.askingPrice ?? 0), 0),
+    [visible],
+  );
+
   return (
-    <ModuleScreen
-      title="Marketplace"
-      subtitle={"Verified livestock across Tana River"}
-      accent={RoleAccent.ACCENT}
-      phase={8}
-      rows={[
-        { icon: 'funnel', title: "Filters", detail: "Species, breed, age, sex, weight, ward and price" },
-        { icon: 'bookmark', title: "Saved searches", detail: "Alert me when matching stock is listed" },
-        { icon: 'git-compare', title: "Compare animals", detail: "Up to three side by side" },
-        { icon: 'navigate', title: "Distance from you", detail: "When you grant location access" },
-      ]}
-    />
+    <View style={styles.root}>
+      <ScreenHeader
+        title="Marketplace"
+        subtitle={`${MARKET_ANIMALS.length} animals available in Tana River`}
+      />
+
+      <View style={styles.controls}>
+        <SearchBar
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search by ID, breed or ward"
+        />
+        <FilterChips
+          selected={filter}
+          onSelect={setFilter}
+          options={[
+            { value: 'ALL', label: 'All', count: counts.ALL },
+            { value: 'VERIFIED', label: 'Verified', count: counts.VERIFIED },
+            { value: 'CATTLE', label: 'Cattle', count: counts.CATTLE },
+            { value: 'GOAT', label: 'Goats', count: counts.GOAT },
+            { value: 'SHEEP', label: 'Sheep', count: counts.SHEEP },
+            { value: 'CAMEL', label: 'Camels', count: counts.CAMEL },
+            { value: 'UNDER_50K', label: 'Under 50k', count: counts.UNDER_50K },
+          ]}
+        />
+      </View>
+
+      <FlatList
+        data={visible}
+        keyExtractor={(a) => a.id}
+        renderItem={({ item }) => (
+          <AnimalRow
+            animal={{ ...item, price: item.askingPrice }}
+            onPress={() => router.push(`/animal/${item.code}`)}
+          />
+        )}
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={9}
+        contentContainerStyle={visible.length === 0 ? styles.emptyWrap : undefined}
+        ListEmptyComponent={
+          <EmptyState
+            icon="storefront-outline"
+            title="Nothing on the market"
+            description="No animals match this search. Try clearing a filter, or save the search and we will alert you when matching stock is listed."
+          />
+        }
+        ListFooterComponent={
+          visible.length > 0 ? (
+            <Text variant="caption" color="muted" align="center" style={styles.footer}>
+              {visible.length} animals · KSh {totalValue.toLocaleString()} total asking
+            </Text>
+          ) : null
+        }
+      />
+    </View>
   );
 }
+
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: theme.colors.background },
+    controls: {
+      paddingHorizontal: theme.screenPadding,
+      paddingTop: theme.spacing.sm,
+      backgroundColor: theme.colors.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border,
+    },
+    emptyWrap: { flexGrow: 1 },
+    footer: { paddingVertical: theme.spacing.lg },
+  });

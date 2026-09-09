@@ -35,6 +35,7 @@ export const en = {
   nav: {
     home: 'Home',
     livestock: 'My livestock',
+    livestockAll: 'Livestock',
     marketplace: 'Market',
     scan: 'Scan',
     profile: 'Profile',

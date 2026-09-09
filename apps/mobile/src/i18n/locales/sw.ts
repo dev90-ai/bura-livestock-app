@@ -40,6 +40,7 @@ export const sw: TranslationSchema = {
   nav: {
     home: 'Nyumbani',
     livestock: 'Mifugo yangu',
+    livestockAll: 'Mifugo',
     marketplace: 'Soko',
     scan: 'Skani',
     profile: 'Wasifu',

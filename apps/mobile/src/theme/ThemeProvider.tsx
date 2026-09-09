@@ -50,7 +50,13 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const systemScheme = useColorScheme();
-  const [preference, setPreferenceState] = useState<ThemePreference>('system');
+
+  // Light by default, not "follow the system".
+  //
+  // This app is used outdoors in bright sun far more often than at night, and
+  // a phone left on dark mode made every role's screens open dark. "System"
+  // remains available for anyone who wants their device setting honoured.
+  const [preference, setPreferenceState] = useState<ThemePreference>('light');
   const [reduceMotion, setReduceMotion] = useState(false);
 
   // Restore the persisted preference. A failure here is non-fatal: the app

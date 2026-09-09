@@ -41,7 +41,7 @@ export default function AdminLayout() {
               accent={A}
               icon="albums-outline"
               iconActive="albums"
-              labelKey="nav.livestock"
+              labelKey="nav.livestockAll"
             />
           </TabTrigger>
 

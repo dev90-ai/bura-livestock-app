@@ -36,9 +36,13 @@ export function uid(n: number): Uuid {
   return `u5e70000-0000-4000-8000-${String(n).padStart(12, '0')}` as Uuid;
 }
 
-/** Bura ward — where most of the demo activity happens. */
+/** Chewele, in Bura sub-county — where most of the demo activity happens. */
 const BURA_WARD = '10c00000-0000-4000-8000-000000000031' as Uuid;
 const KINAKOMBA_WARD = '10c00000-0000-4000-8000-000000000011' as Uuid;
+/** Hirimani, also in Bura — the trading and processing side. */
+const HIRIMANI_WARD = '10c00000-0000-4000-8000-000000000032' as Uuid;
+/** Bangale — the second trader's base. */
+const BANGALE_WARD = '10c00000-0000-4000-8000-000000000033' as Uuid;
 
 function profile(
   n: number,
@@ -125,6 +129,8 @@ export const MOCK_ACCOUNTS: readonly MockAccount[] = [
       emailVerifiedAt: NOW,
       averageRating: 4.8,
       completedTransactions: 37,
+      locationId: HIRIMANI_WARD,
+      locationPath: locationPathFor(HIRIMANI_WARD),
     }),
     business: {
       profileId: uid(3),
@@ -150,6 +156,8 @@ export const MOCK_ACCOUNTS: readonly MockAccount[] = [
       // browse-but-do-not-transact gate.
       verificationStatus: VerificationStatus.PENDING,
       completedTransactions: 0,
+      locationId: BANGALE_WARD,
+      locationPath: locationPathFor(BANGALE_WARD),
     }),
     business: {
       profileId: uid(4),
@@ -197,6 +205,8 @@ export const MOCK_ACCOUNTS: readonly MockAccount[] = [
       emailVerifiedAt: NOW,
       averageRating: 4.6,
       completedTransactions: 52,
+      locationId: HIRIMANI_WARD,
+      locationPath: locationPathFor(HIRIMANI_WARD),
     }),
     business: {
       profileId: uid(6),
