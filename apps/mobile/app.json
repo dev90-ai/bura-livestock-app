@@ -1,0 +1,92 @@
+{
+  "expo": {
+    "name": "Bura Livestock",
+    "slug": "bura-livestock",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "bura",
+    "userInterfaceStyle": "automatic",
+    "primaryColor": "#14663F",
+    "backgroundColor": "#F6F7F3",
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ke.go.tanariver.bura.livestock",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Bura Livestock uses the camera to scan animal ear tags and to photograph animals during registration.",
+        "NSPhotoLibraryUsageDescription": "Bura Livestock needs access to your photos so you can attach existing animal photographs to a record.",
+        "NSLocationWhenInUseUsageDescription": "Bura Livestock records where an animal was registered, scanned or received, so its movement can be traced.",
+        "NSFaceIDUsageDescription": "Use Face ID to unlock Bura Livestock without re-entering your password.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "ke.go.tanariver.bura.livestock",
+      "adaptiveIcon": {
+        "backgroundColor": "#14663F"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "origin": "https://bura-livestock.tanariver.go.ke"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#14663F",
+          "resizeMode": "contain",
+          "imageWidth": 180
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Bura Livestock uses the camera to scan animal ear tags and photograph animals.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Bura Livestock records where an animal was registered, scanned or received, so its movement can be traced."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bura Livestock needs access to your photos so you can attach existing animal photographs to a record."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use Face ID to unlock Bura Livestock without re-entering your password."
+        }
+      ],
+      "expo-secure-store",
+      "expo-font",
+      "expo-sqlite"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "apiAdapter": "mock"
+    }
+  }
+}

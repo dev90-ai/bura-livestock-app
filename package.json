@@ -1,0 +1,24 @@
+{
+  "name": "bura-livestock",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Centralized Livestock Identification, Traceability, Trading and Meat Processing Platform for Bura, Tana River County",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "mobile": "npm run start --workspace @bura/mobile",
+    "mobile:android": "npm run android --workspace @bura/mobile",
+    "mobile:ios": "npm run ios --workspace @bura/mobile",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "overrides": {
+    "@types/react": "~19.2.18"
+  },
+  "engines": {
+    "node": ">=20.19.4"
+  }
+}
