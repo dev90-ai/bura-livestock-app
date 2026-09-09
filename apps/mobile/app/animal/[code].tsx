@@ -60,10 +60,16 @@ export default function AnimalDetail() {
   // the HMAC secret never reaches the client.
   const qrPayload = buildQrPayload(animal.code, 'a1b2c3');
 
+  // Capitalised here rather than with `textTransform: 'capitalize'`, which
+  // applies to every word in the column and turned "420 kg" into "420 Kg" and
+  // "Scar on right flank" into title case.
+  const speciesName =
+    animal.speciesKey.charAt(0) + animal.speciesKey.slice(1).toLowerCase();
+
   const facts: readonly (readonly [string, string])[] = [
-    ['Species', animal.speciesKey.toLowerCase()],
+    ['Species', speciesName],
     ['Breed', animal.breedName ?? '—'],
-    ['Sex', formatSex(animal.sex)],
+    ['Sex', formatSex(animal.sex, animal.speciesKey)],
     ['Age', formatAge(animal.estimatedAgeMonths)],
     ['Weight', animal.weightKg === null ? '—' : `${animal.weightKg} kg`],
     ['Colour', animal.colourMarkings],
@@ -107,7 +113,7 @@ export default function AnimalDetail() {
     <View style={styles.root}>
       <ScreenHeader
         title={animal.code}
-        subtitle={`${animal.breedName ?? ''} · ${formatSex(animal.sex)}`}
+        subtitle={`${animal.breedName ?? ''} · ${formatSex(animal.sex, animal.speciesKey)}`}
         onBack={() => router.back()}
       />
 
@@ -251,7 +257,7 @@ const createStyles = (theme: Theme) =>
       borderTopColor: theme.colors.border,
     },
     factLabel: { width: 86 },
-    factValue: { flex: 1, textTransform: 'capitalize' },
+    factValue: { flex: 1 },
     sectionTitle: { marginTop: theme.spacing.xl },
     timelineRow: {
       flexDirection: 'row',

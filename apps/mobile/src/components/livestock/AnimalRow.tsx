@@ -11,6 +11,7 @@
  */
 
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import { SpeciesIcon } from './SpeciesIcon';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
 import { Ionicons } from '@expo/vector-icons';
@@ -40,14 +41,6 @@ export interface AnimalRowData {
   readonly price?: number | null;
 }
 
-const SPECIES_ICON: Readonly<Record<string, keyof typeof Ionicons.glyphMap>> = {
-  CATTLE: 'nutrition-outline',
-  GOAT: 'paw-outline',
-  SHEEP: 'cloud-outline',
-  CAMEL: 'trail-sign-outline',
-  DONKEY: 'walk-outline',
-};
-
 /** "3y 4m" reads faster than "40 months" when comparing animals. */
 export function formatAge(months: number | null): string {
   if (months === null) return '—';
@@ -58,14 +51,32 @@ export function formatAge(months: number | null): string {
   return `${years}y ${rest}m`;
 }
 
-export function formatSex(sex: AnimalSex): string {
+/**
+ * Sex, in the words the trade actually uses.
+ *
+ * A castrated male is species-specific: a steer in cattle, a wether in sheep
+ * and goats, a gelding in donkeys. Calling a castrated goat a "steer" marks the
+ * app as written by someone who has not kept livestock.
+ */
+export function formatSex(sex: AnimalSex, speciesKey?: string): string {
   switch (sex) {
     case AnimalSex.MALE:
       return 'Male';
     case AnimalSex.FEMALE:
       return 'Female';
     case AnimalSex.CASTRATED_MALE:
-      return 'Steer';
+      switch (speciesKey) {
+        case 'CATTLE':
+          return 'Steer';
+        case 'GOAT':
+        case 'SHEEP':
+          return 'Wether';
+        case 'DONKEY':
+        case 'CAMEL':
+          return 'Gelding';
+        default:
+          return 'Castrated';
+      }
   }
 }
 
@@ -82,7 +93,7 @@ export function AnimalRow({
   const verified = animal.verificationStatus === VerificationStatus.VERIFIED;
   const details = [
     animal.breedName,
-    formatSex(animal.sex),
+    formatSex(animal.sex, animal.speciesKey),
     formatAge(animal.estimatedAgeMonths),
     animal.weightKg === null ? null : `${animal.weightKg}kg`,
   ]
@@ -105,11 +116,7 @@ export function AnimalRow({
             transition={150}
           />
         ) : (
-          <Ionicons
-            name={SPECIES_ICON[animal.speciesKey] ?? 'help-outline'}
-            size={20}
-            color={theme.colors.textMuted}
-          />
+          <SpeciesIcon speciesKey={animal.speciesKey} size={22} />
         )}
       </View>
 

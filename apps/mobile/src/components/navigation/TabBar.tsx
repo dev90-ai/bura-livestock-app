@@ -88,9 +88,10 @@ export function TabBarSurface({
   return (
     <View
       ref={ref}
-      // Hairline top border and a flat surface: a heavy shadow here competes
-      // with content and eats vertical space on short screens.
-      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 6) }, style]}
+      // Injected style FIRST so ours wins. `TabList` merges its own
+      // `flexDirection: 'row'` onto this element via Slot; letting that land
+      // last would override the layout below.
+      style={[style, styles.bar, { paddingBottom: Math.max(insets.bottom, 6) }]}
       {...rest}
     >
       {children}
@@ -133,7 +134,10 @@ export function TabButton({
       accessibilityRole="tab"
       accessibilityState={{ selected: isFocused }}
       accessibilityLabel={label}
-      style={[styles.tab, style]}
+      // Injected style FIRST: `TabTrigger` merges `flexDirection: 'row'` onto
+      // this Pressable, which would otherwise put the label beside the icon
+      // and overflow the bar.
+      style={[style, styles.tab]}
       {...rest}
     >
       {/* A soft pill behind the active icon reads as modern and, unlike a
@@ -195,9 +199,9 @@ export function ScanButton({
           onPress?.(event);
         }}
         style={({ pressed }) => [
+          style,
           styles.scanButton,
           { backgroundColor: base, opacity: pressed ? 0.85 : 1 },
-          style,
         ]}
         {...rest}
       >
@@ -224,6 +228,11 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: theme.spacing.xs,
     },
     tab: {
+      // `flexDirection` MUST be explicit. TabTrigger merges its own
+      // `flexDirection: 'row'` onto this element, and a style object that
+      // simply omits the property does not override it -- the merged value
+      // wins and the label lands beside the icon instead of under it.
+      flexDirection: 'column',
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
@@ -240,6 +249,7 @@ const createStyles = (theme: Theme) =>
       marginBottom: 1,
     },
     scanSlot: {
+      flexDirection: 'column',
       flex: 1,
       alignItems: 'center',
       justifyContent: 'flex-end',

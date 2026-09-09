@@ -37,8 +37,8 @@ export function uid(n: number): Uuid {
 }
 
 /** Bura ward — where most of the demo activity happens. */
-const BURA_WARD = 'l0c00000-0000-4000-8000-000000000031' as Uuid;
-const HOLA_WARD = 'l0c00000-0000-4000-8000-000000000011' as Uuid;
+const BURA_WARD = '10c00000-0000-4000-8000-000000000031' as Uuid;
+const KINAKOMBA_WARD = '10c00000-0000-4000-8000-000000000011' as Uuid;
 
 function profile(
   n: number,
@@ -100,8 +100,8 @@ export const MOCK_ACCOUNTS: readonly MockAccount[] = [
       preferredLanguage: Language.SW,
       averageRating: 4.4,
       completedTransactions: 6,
-      locationId: HOLA_WARD,
-      locationPath: locationPathFor(HOLA_WARD),
+      locationId: KINAKOMBA_WARD,
+      locationPath: locationPathFor(KINAKOMBA_WARD),
     }),
     farmer: {
       profileId: uid(2),

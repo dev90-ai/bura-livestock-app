@@ -105,7 +105,7 @@ export default function FarmerLivestock() {
         renderItem={({ item }) => (
           <AnimalRow
             animal={item}
-            onPress={() => router.push(`/(farmer)/animal/${item.code}`)}
+            onPress={() => router.push(`/animal/${item.code}`)}
           />
         )}
         // Windowing matters here: a large herd on a low-end phone is exactly

@@ -11,7 +11,7 @@
  * minority for sale, sold, in transit or flagged.
  */
 
-import { BREEDS, SPECIES_BY_KEY, WARD_IDS, wardName } from './reference';
+import { BREEDS, SPECIES_BY_KEY, WARD_IDS, wardName, wardsInSameSubCounty } from './reference';
 import {
   AnimalSex,
   AnimalStatus,
@@ -148,9 +148,21 @@ export function generateAnimals(
   count: number,
   seed: number,
   counters: Record<string, number>,
+  /**
+   * The owner's home ward. A herd stays near the homestead: most animals are
+   * in that ward, a few in neighbouring ones for grazing. Scattering a
+   * smallholder's goats across the whole county — Kipini East is ~150km from
+   * Chewele — looks obviously wrong to anyone who knows Tana River.
+   */
+  homeWardId?: Uuid,
 ): SeededAnimal[] {
   const random = rng(seed);
   const animals: SeededAnimal[] = [];
+
+  // Grazing stays within the sub-county. Neighbours-by-list-index looked fine
+  // until it put a Chewele farmer's goats in Kipini West, 150km away.
+  const nearbyWards: readonly Uuid[] =
+    homeWardId === undefined ? WARD_IDS : wardsInSameSubCounty(homeWardId);
 
   for (let i = 0; i < count; i += 1) {
     const speciesKey = weighted(random, SPECIES_WEIGHTS);
@@ -188,7 +200,9 @@ export function generateAnimals(
           : VerificationStatus.UNVERIFIED
         : VerificationStatus.VERIFIED;
 
-    const locationId = pick(random, WARD_IDS);
+    // Most of the herd sits in the home ward; the rest graze next door.
+    const locationId =
+      homeWardId !== undefined && random() < 0.7 ? homeWardId : pick(random, nearbyWards);
 
     const forSale =
       status === AnimalStatus.AVAILABLE_FOR_SALE || status === AnimalStatus.OFFER_PENDING;

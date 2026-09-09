@@ -89,11 +89,24 @@ export default function RootLayout() {
       <ThemedStatusBar />
       <NavigationGuard />
       <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+        {/* One entry per route group. A name here that has no matching
+            directory raises "No route named X exists" at runtime, and a
+            directory missing from this list is unreachable. */}
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(farmer)" />
-        <Stack.Screen name="(buyer)" />
+        <Stack.Screen name="(trader)" />
+        <Stack.Screen name="(vet)" />
+        <Stack.Screen name="(processor)" />
         <Stack.Screen name="(admin)" />
+
+        {/* Detail screens live OUTSIDE the role groups on purpose. The headless
+            `Tabs` navigator only registers screens declared as TabTriggers, so
+            a route nested inside a group but absent from its tab list is
+            simply unreachable -- tapping through to it does nothing at all.
+            Pushing from here also covers the tab bar, which is the behaviour
+            a detail screen should have. */}
+        <Stack.Screen name="animal/[code]" />
       </Stack>
     </AppProviders>
   );

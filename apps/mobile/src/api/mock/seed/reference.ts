@@ -176,3 +176,18 @@ export function locationPathFor(locationId: Uuid | null) {
 }
 
 export const WARD_IDS = WARDS.map((w) => w.id);
+
+/**
+ * Wards sharing a sub-county with the given one.
+ *
+ * Used to keep a generated herd geographically plausible. Ordering the ward
+ * list and taking neighbours by index does not work: it happily pairs Kipini
+ * West in Garsen with Chewele in Bura, which are roughly 150km apart.
+ */
+export function wardsInSameSubCounty(wardId: Uuid): readonly Uuid[] {
+  const ward = LOCATIONS_BY_ID[wardId];
+  if (ward?.parentId == null) return WARD_IDS;
+
+  const siblings = WARDS.filter((w) => w.parentId === ward.parentId).map((w) => w.id);
+  return siblings.length > 0 ? siblings : WARD_IDS;
+}

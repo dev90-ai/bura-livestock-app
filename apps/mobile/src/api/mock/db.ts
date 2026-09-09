@@ -28,6 +28,7 @@ export const ALL_ANIMALS: readonly SeededAnimal[] = MOCK_ACCOUNTS.filter(
     // Distinct seeds so two farmers do not get identical herds.
     1000 + index * 137,
     counters,
+    account.profile.locationId ?? undefined,
   ),
 );
 
