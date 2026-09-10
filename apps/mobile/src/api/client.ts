@@ -11,6 +11,7 @@
  */
 
 import { MockAuthApi } from './mock/MockAuthApi';
+import { SupabaseAuthApi } from './supabase/SupabaseAuthApi';
 import { ApiAdapterKind, env } from '@/config/env';
 import type { AuthApi } from '@bura/core';
 
@@ -28,12 +29,7 @@ export interface ImplementedApi {
 function createClient(): ImplementedApi {
   switch (env.apiAdapter) {
     case ApiAdapterKind.SUPABASE:
-      // Phase 17. Failing loudly at startup beats silently falling back to
-      // mock data in something a user might believe is real.
-      throw new Error(
-        'The Supabase adapter is not implemented yet. ' +
-          'Set EXPO_PUBLIC_API_ADAPTER=mock in apps/mobile/.env',
-      );
+      return { auth: new SupabaseAuthApi() };
     case ApiAdapterKind.MOCK:
       return { auth: new MockAuthApi() };
   }

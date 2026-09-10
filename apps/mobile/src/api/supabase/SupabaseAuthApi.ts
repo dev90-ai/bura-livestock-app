@@ -1,0 +1,354 @@
+/**
+ * `AuthApi` implemented against Supabase Auth.
+ *
+ * Screens are unchanged from the mock: they depend on the interface, not on
+ * this. What differs is where the guarantees come from -- rate limiting,
+ * password hashing and session issuance are now Supabase's, and role is read
+ * from `profiles` under RLS rather than from a fixture.
+ *
+ * Errors are translated into the shared `ApiError` vocabulary here, so no
+ * screen ever sees a Supabase error shape.
+ */
+
+import { supabase } from './client';
+import {
+  ApiError,
+  ApiErrorCode,
+  classifyIdentifier,
+  type AuthApi,
+  type AuthDevice,
+  type LoginRequest,
+  type Profile,
+  type Session,
+  type SignUpRequest,
+  type SignUpResult,
+  type Uuid,
+  type VerifyOtpRequest,
+} from '@bura/core';
+import type { AuthError, Session as SbSession } from '@supabase/supabase-js';
+
+/**
+ * Map a Supabase auth failure onto our vocabulary.
+ *
+ * Deliberately collapses "no such account" and "wrong password" into one
+ * INVALID_CREDENTIALS: distinguishing them would let this endpoint be used to
+ * discover which phone numbers are registered.
+ */
+function translate(error: AuthError): ApiError {
+  const message = error.message.toLowerCase();
+
+  if (error.status === 429 || message.includes('rate limit')) {
+    return new ApiError(ApiErrorCode.RATE_LIMITED, error.message, { retryAfterSeconds: 60 });
+  }
+  if (message.includes('invalid login') || message.includes('invalid credentials')) {
+    return new ApiError(ApiErrorCode.INVALID_CREDENTIALS, error.message);
+  }
+  if (message.includes('already registered') || message.includes('already exists')) {
+    return new ApiError(ApiErrorCode.DUPLICATE, error.message, {
+      fields: { phone: 'This phone number is already registered. Try logging in.' },
+    });
+  }
+  if (message.includes('token has expired') || message.includes('expired')) {
+    return new ApiError(ApiErrorCode.OTP_EXPIRED, error.message);
+  }
+  if (message.includes('invalid token') || message.includes('otp')) {
+    return new ApiError(ApiErrorCode.OTP_INVALID, error.message);
+  }
+  if (message.includes('password') && message.includes('weak')) {
+    return new ApiError(ApiErrorCode.WEAK_PASSWORD, error.message);
+  }
+  if (error.status === 401 || error.status === 403) {
+    return new ApiError(ApiErrorCode.FORBIDDEN, error.message);
+  }
+  if (error.status !== undefined && error.status >= 500) {
+    return new ApiError(ApiErrorCode.SERVER_ERROR, error.message, { retryable: true });
+  }
+  return new ApiError(ApiErrorCode.SERVER_ERROR, error.message, { cause: error });
+}
+
+/** Row shape returned by the profile query below. */
+interface ProfileRow {
+  id: string;
+  role: Profile['role'];
+  full_name: string;
+  phone: string;
+  email: string | null;
+  avatar_url: string | null;
+  account_status: Profile['accountStatus'];
+  verification_status: Profile['verificationStatus'];
+  phone_verified_at: string | null;
+  email_verified_at: string | null;
+  preferred_language: Profile['preferredLanguage'];
+  location_id: string | null;
+  average_rating: number | null;
+  completed_transactions: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export class SupabaseAuthApi implements AuthApi {
+  /**
+   * Load the caller's profile and resolve their ward.
+   *
+   * The profile is the authority on role. Nothing downstream reads a role from
+   * a token claim, because a token claim is set at issue time and would go
+   * stale the moment an administrator changed it.
+   */
+  private async loadProfile(userId: string): Promise<Profile> {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select(
+        'id, role, full_name, phone, email, avatar_url, account_status, verification_status,' +
+          ' phone_verified_at, email_verified_at, preferred_language, location_id,' +
+          ' average_rating, completed_transactions, created_at, updated_at',
+      )
+      .eq('id', userId)
+      .single<ProfileRow>();
+
+    if (error !== null || data === null) {
+      throw new ApiError(
+        ApiErrorCode.NOT_FOUND,
+        error?.message ?? 'Profile not found for authenticated user',
+      );
+    }
+
+    if (data.account_status === 'SUSPENDED') {
+      throw new ApiError(ApiErrorCode.ACCOUNT_SUSPENDED, 'Account suspended');
+    }
+
+    let locationPath: Profile['locationPath'] = null;
+    if (data.location_id !== null) {
+      const { data: path } = await supabase
+        .rpc('location_path', { target: data.location_id })
+        .maybeSingle<{
+          county: string | null;
+          sub_county: string | null;
+          ward: string | null;
+          village: string | null;
+        }>();
+
+      if (path) {
+        locationPath = {
+          county: path.county ?? '',
+          subCounty: path.sub_county,
+          ward: path.ward,
+          village: path.village,
+        };
+      }
+    }
+
+    return {
+      id: data.id as Uuid,
+      role: data.role,
+      fullName: data.full_name,
+      phone: data.phone,
+      email: data.email,
+      avatarUrl: data.avatar_url,
+      accountStatus: data.account_status,
+      verificationStatus: data.verification_status,
+      phoneVerifiedAt: data.phone_verified_at,
+      emailVerifiedAt: data.email_verified_at,
+      preferredLanguage: data.preferred_language,
+      locationId: (data.location_id as Uuid | null) ?? null,
+      locationPath,
+      averageRating: data.average_rating,
+      completedTransactions: data.completed_transactions,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+    };
+  }
+
+  private async toSession(sb: SbSession): Promise<Session> {
+    return {
+      accessToken: sb.access_token,
+      refreshToken: sb.refresh_token,
+      expiresAt: new Date((sb.expires_at ?? 0) * 1000).toISOString(),
+      profile: await this.loadProfile(sb.user.id),
+    };
+  }
+
+  async signUp(request: SignUpRequest): Promise<SignUpResult> {
+    const { data, error } = await supabase.auth.signUp({
+      phone: request.phone,
+      password: request.password,
+      options: {
+        // The database trigger reads this once, validates it, and never trusts
+        // a client-supplied role again. ADMIN here is refused outright.
+        data: {
+          role: request.role,
+          full_name: request.fullName,
+          phone: request.phone,
+          preferred_language: request.preferredLanguage,
+        },
+      },
+    });
+
+    if (error !== null) throw translate(error);
+    if (data.user === null) {
+      throw new ApiError(ApiErrorCode.SERVER_ERROR, 'Sign-up returned no user');
+    }
+
+    return {
+      profileId: data.user.id as Uuid,
+      // Supabase tracks the OTP against the phone number itself, so the
+      // challenge id is the number the code was sent to.
+      otpChallengeId: request.phone,
+      otpSentTo: request.phone,
+    };
+  }
+
+  async verifyOtp(request: VerifyOtpRequest): Promise<Session> {
+    const { data, error } = await supabase.auth.verifyOtp({
+      phone: request.challengeId,
+      token: request.code,
+      type: 'sms',
+    });
+
+    if (error !== null) throw translate(error);
+    if (data.session === null) {
+      throw new ApiError(ApiErrorCode.OTP_INVALID, 'Verification returned no session');
+    }
+    return this.toSession(data.session);
+  }
+
+  async resendOtp(challengeId: string): Promise<{ readonly otpSentTo: string }> {
+    const { error } = await supabase.auth.resend({ type: 'sms', phone: challengeId });
+    if (error !== null) throw translate(error);
+    return { otpSentTo: challengeId };
+  }
+
+  async login(request: LoginRequest): Promise<Session> {
+    const classified = classifyIdentifier(request.identifier);
+    if (classified === null) {
+      // Same generic error as a wrong password: a distinct "that is not a
+      // valid number" would still confirm nothing, but keeping one shape here
+      // keeps the screen simple.
+      throw new ApiError(ApiErrorCode.INVALID_CREDENTIALS, 'Unrecognised identifier');
+    }
+
+    const credentials =
+      classified.kind === 'phone'
+        ? { phone: classified.value, password: request.password }
+        : { email: classified.value, password: request.password };
+
+    const { data, error } = await supabase.auth.signInWithPassword(credentials);
+    if (error !== null) throw translate(error);
+    if (data.session === null) {
+      throw new ApiError(ApiErrorCode.INVALID_CREDENTIALS, 'Login returned no session');
+    }
+    return this.toSession(data.session);
+  }
+
+  async logout(): Promise<void> {
+    const { error } = await supabase.auth.signOut();
+    // A failed sign-out still clears local state; leaving someone stuck in a
+    // session they asked to end is worse than a stale server session.
+    if (error !== null && error.status !== 401 && error.status !== 403) {
+      throw translate(error);
+    }
+  }
+
+  async refreshSession(refreshToken: string): Promise<Session> {
+    const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+    if (error !== null) throw new ApiError(ApiErrorCode.SESSION_EXPIRED, error.message);
+    if (data.session === null) {
+      throw new ApiError(ApiErrorCode.SESSION_EXPIRED, 'Refresh returned no session');
+    }
+    return this.toSession(data.session);
+  }
+
+  /**
+   * Restore a session on cold start.
+   *
+   * Returns null rather than throwing when there is nothing stored: signed out
+   * is an ordinary state, not an error.
+   */
+  async getCurrentSession(): Promise<Session | null> {
+    const { data, error } = await supabase.auth.getSession();
+    if (error !== null || data.session === null) return null;
+
+    try {
+      return await this.toSession(data.session);
+    } catch (cause) {
+      // A suspended account, or a profile that no longer resolves. Clear the
+      // local session so the app lands on the login screen rather than looping.
+      await supabase.auth.signOut().catch(() => undefined);
+      if (ApiError.hasCode(cause, ApiErrorCode.ACCOUNT_SUSPENDED)) throw cause;
+      return null;
+    }
+  }
+
+  async requestPasswordReset(identifier: string): Promise<void> {
+    const classified = classifyIdentifier(identifier);
+    // Always resolves successfully. Reporting "no such account" here would
+    // turn this into an oracle for discovering registered numbers.
+    if (classified === null) return;
+
+    if (classified.kind === 'email') {
+      await supabase.auth.resetPasswordForEmail(classified.value);
+      return;
+    }
+    await supabase.auth.signInWithOtp({ phone: classified.value });
+  }
+
+  async confirmPasswordReset(
+    challengeId: string,
+    code: string,
+    newPassword: string,
+  ): Promise<void> {
+    const { error: verifyError } = await supabase.auth.verifyOtp({
+      phone: challengeId,
+      token: code,
+      type: 'recovery',
+    });
+    if (verifyError !== null) throw translate(verifyError);
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error !== null) throw translate(error);
+  }
+
+  /** Re-authentication before a sensitive change, e.g. a payout number. */
+  async reauthenticate(password: string): Promise<void> {
+    const { data } = await supabase.auth.getUser();
+    const phone = data.user?.phone;
+    const email = data.user?.email;
+
+    if (phone === undefined && email === undefined) {
+      throw new ApiError(ApiErrorCode.NOT_AUTHENTICATED, 'No active session');
+    }
+
+    const { error } = await supabase.auth.signInWithPassword(
+      phone !== undefined && phone !== ''
+        ? { phone: phone.startsWith('+') ? phone : `+${phone}`, password }
+        : { email: email as string, password },
+    );
+    if (error !== null) throw new ApiError(ApiErrorCode.INVALID_CREDENTIALS, error.message);
+  }
+
+  /**
+   * Device management is phase 2 proper: it needs a `user_devices` table
+   * recording each push token and last-seen time. Supabase exposes no
+   * per-device session list, so there is nothing honest to return yet.
+   */
+  async listDevices(): Promise<readonly AuthDevice[]> {
+    const { data } = await supabase.auth.getSession();
+    if (data.session === null) return [];
+
+    return [
+      {
+        id: data.session.user.id as Uuid,
+        label: 'This device',
+        platform: 'Mobile',
+        lastSeenAt: new Date().toISOString(),
+        isCurrent: true,
+      },
+    ];
+  }
+
+  async revokeDevice(): Promise<void> {
+    throw new ApiError(
+      ApiErrorCode.SERVER_ERROR,
+      'Device revocation requires the user_devices table, which lands with push notifications',
+    );
+  }
+}

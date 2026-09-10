@@ -5,13 +5,11 @@
  * the primary identifier here -- many farmers have no email address.
  *
  * Errors are generic on purpose: "Could not log you in" covers both "no such
- * account" and "wrong password", so the screen cannot be used to discover which
- * phone numbers are registered (brief 4).
+ * account" and "wrong password", so the screen cannot be used to discover
+ * which phone numbers are registered (brief 4).
  */
 
-import { DEMO_CREDENTIALS } from '@/api/mock/seed/index';
 import { AuthHeader } from '@/components/auth/AuthHeader';
-import { accentColor, accentTint } from '@/components/navigation/TabBar';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Text } from '@/components/ui/Text';
@@ -19,14 +17,7 @@ import { useLogin } from '@/features/auth/useAuth';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  ApiError,
-  loginSchema,
-  roleSpec,
-  type LoginInput,
-  type Theme,
-  type UserRole,
-} from '@bura/core';
+import { ApiError, loginSchema, type LoginInput, type Theme } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -51,7 +42,6 @@ export default function Login() {
   const {
     control,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -159,13 +149,6 @@ export default function Login() {
           />
         </View>
 
-        <DemoAccounts
-          onPick={(phone, password) => {
-            setValue('identifier', phone, { shouldValidate: true });
-            setValue('password', password, { shouldValidate: true });
-          }}
-        />
-
         <View style={styles.footer}>
           <Text variant="body" color="secondary">
             New here?
@@ -183,93 +166,6 @@ export default function Login() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
-}
-
-/**
- * Seeded accounts, tappable to fill the form.
- *
- * Present only while the mock adapter is active. Phase 17 deletes this
- * component along with the fixtures it reads.
- */
-function DemoAccounts({
-  onPick,
-}: {
-  onPick: (phone: string, password: string) => void;
-}) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles);
-
-  return (
-    <View style={styles.demo}>
-      <View style={styles.demoHeader}>
-        <Ionicons name="construct-outline" size={15} color={theme.colors.accentText} />
-        <Text variant="captionMedium" color="accent">
-          Demo accounts
-        </Text>
-      </View>
-      <Text variant="caption" color="secondary" style={styles.demoHint}>
-        Tap one to fill the form. These are seeded fixtures; they disappear when the real
-        backend lands.
-      </Text>
-
-      {DEMO_CREDENTIALS.map((account) => (
-        <Pressable
-          key={account.phone}
-          accessibilityRole="button"
-          accessibilityLabel={`Use the account of ${account.label}`}
-          onPress={() => onPick(account.phone, account.password)}
-          style={({ pressed }) => [styles.demoRow, pressed && styles.demoRowPressed]}
-        >
-          <View style={[styles.demoAvatar, { backgroundColor: roleTint(account.role, theme) }]}>
-            <Ionicons
-              name={roleIcon(account.role)}
-              size={18}
-              color={roleColor(account.role, theme)}
-            />
-          </View>
-
-          <View style={styles.demoBody}>
-            <View style={styles.demoNameRow}>
-              <Text variant="label" numberOfLines={1}>
-                {account.label}
-              </Text>
-              {!account.verified && (
-                <View style={styles.demoBadge}>
-                  <Text variant="caption" color="warning">
-                    unverified
-                  </Text>
-                </View>
-              )}
-            </View>
-            <Text variant="caption" color="secondary" numberOfLines={1}>
-              {account.subtitle}
-            </Text>
-            <Text variant="caption" color="muted" numberOfLines={1} tabular>
-              {account.phone} · {account.password}
-            </Text>
-          </View>
-
-          <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-/**
- * Icon and colour per role, taken from the shared role spec so the demo list
- * matches the sign-up cards and each shell's own chrome.
- */
-function roleIcon(role: UserRole): keyof typeof Ionicons.glyphMap {
-  return roleSpec(role).icon as keyof typeof Ionicons.glyphMap;
-}
-
-function roleColor(role: UserRole, theme: Theme): string {
-  return accentColor(roleSpec(role).accent, theme.colors);
-}
-
-function roleTint(role: UserRole, theme: Theme): string {
-  return accentTint(roleSpec(role).accent, theme.colors);
 }
 
 const createStyles = (theme: Theme) =>
@@ -299,58 +195,6 @@ const createStyles = (theme: Theme) =>
     forgot: {
       alignSelf: 'flex-end',
       marginTop: -theme.spacing.xs,
-    },
-    demo: {
-      marginTop: theme.spacing.xxxl,
-      padding: theme.spacing.lg,
-      borderRadius: theme.radius.lg,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
-    },
-    demoHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-    },
-    demoHint: {
-      marginTop: theme.spacing.xs,
-      marginBottom: theme.spacing.md,
-    },
-    demoRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.md,
-      paddingVertical: theme.spacing.md,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border,
-      minHeight: theme.minTouchTarget,
-    },
-    demoRowPressed: {
-      backgroundColor: theme.colors.surfaceSelected,
-    },
-    demoAvatar: {
-      width: 38,
-      height: 38,
-      borderRadius: theme.radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    demoBody: {
-      flex: 1,
-      gap: 1,
-    },
-    demoNameRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.sm,
-    },
-    demoBadge: {
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 1,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.warningTint,
     },
     footer: {
       flexDirection: 'row',
