@@ -3,6 +3,7 @@
     "name": "Bura Livestock",
     "slug": "bura-livestock",
     "version": "0.1.0",
+    "icon": "./assets/icon.png",
     "orientation": "portrait",
     "scheme": "bura",
     "userInterfaceStyle": "automatic",
@@ -25,6 +26,7 @@
     "android": {
       "package": "ke.go.tanariver.bura.livestock",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#14663F"
       },
       "permissions": [
@@ -42,7 +44,8 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "static"
+      "output": "static",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       [
@@ -55,6 +58,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#14663F",
+          "image": "./assets/splash-icon.png",
           "resizeMode": "contain",
           "imageWidth": 180
         }
