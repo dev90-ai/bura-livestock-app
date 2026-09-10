@@ -1,17 +1,33 @@
 /**
- * A believable herd.
+ * The demo herd.
  *
- * Generated from a fixed seed rather than hand-written, so there is enough
- * volume for lists to scroll and filters to matter, while staying identical on
- * every launch -- a demo that reshuffles itself is impossible to talk through.
+ * Eight animals, written out by hand rather than generated. An earlier version
+ * produced 55 from a seeded PRNG, which gave lists enough volume to scroll but
+ * made every screen noisy and impossible to talk through — a presenter cannot
+ * point at a row and say what it is when there are forty of them.
  *
- * Distribution is deliberately uneven: mostly goats, fewer cattle, a handful of
- * camels, which is what a Tana River herd actually looks like. Statuses are
- * weighted so most animals are simply registered or verified, with a realistic
- * minority for sale, sold, in transit or flagged.
+ * The set is small on purpose, and each animal is here to carry a specific
+ * screen. Change a `status` and you move an animal between screens, so read the
+ * table below before editing one:
+ *
+ *   owner      code         status               feeds
+ *   ---------  -----------  -------------------  ------------------------------
+ *   Ahmed      COW-000001   AVAILABLE_FOR_SALE   marketplace, farmer listings
+ *   Ahmed      GOT-000001   AVAILABLE_FOR_SALE   marketplace, farmer listings
+ *   Ahmed      SHP-000001   OFFER_PENDING        offers, farmer sales
+ *   Ahmed      GOT-000002   SOLD                 farmer sales, trader purchases
+ *   Amina      CML-000001   REGISTERED/PENDING   vet inspection queue
+ *   Amina      GOT-000003   IN_TRANSIT           processor intake
+ *   Fatuma     COW-000002   RECEIVED             processing floor
+ *   Fatuma     SHP-000002   PROCESSED            meat batches
+ *
+ * Ownership follows the trade: once an animal is sold it belongs to the buyer,
+ * which is why the trader and the processor own stock here rather than the
+ * farmer owning all of it.
  */
 
-import { BREEDS, SPECIES_BY_KEY, WARD_IDS, wardName, wardsInSameSubCounty } from './reference';
+import { wardName } from './reference';
+import { uid } from './users';
 import {
   AnimalSex,
   AnimalStatus,
@@ -20,100 +36,6 @@ import {
   type AnimalSummary,
   type Uuid,
 } from '@bura/core';
-
-/**
- * Mulberry32 -- a small deterministic PRNG.
- *
- * `Math.random()` would give different data every launch, which makes a bug
- * impossible to reproduce and a walkthrough impossible to rehearse.
- */
-function rng(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function pick<T>(random: () => number, items: readonly T[]): T {
-  return items[Math.floor(random() * items.length)] as T;
-}
-
-/** Weighted pick, so status distribution looks like a real herd. */
-function weighted<T>(random: () => number, entries: readonly (readonly [T, number])[]): T {
-  const total = entries.reduce((sum, [, w]) => sum + w, 0);
-  let roll = random() * total;
-  for (const [value, weight] of entries) {
-    roll -= weight;
-    if (roll <= 0) return value;
-  }
-  return entries[0]?.[0] as T;
-}
-
-const COLOURS = [
-  'Fawn with white belly',
-  'Dark red',
-  'White and black patches',
-  'Light grey',
-  'Brown with white face',
-  'Black',
-  'Roan',
-  'Tan with dark legs',
-  'White',
-  'Brindle',
-];
-
-const MARKS = [
-  'Notch on left ear',
-  'White star on forehead',
-  'Scar on right flank',
-  'Broken left horn',
-  'Docked tail',
-  'White sock on hind leg',
-  null,
-  null,
-];
-
-const SPECIES_WEIGHTS = [
-  ['GOAT', 46],
-  ['CATTLE', 28],
-  ['SHEEP', 16],
-  ['CAMEL', 7],
-  ['DONKEY', 3],
-] as const;
-
-const STATUS_WEIGHTS = [
-  [AnimalStatus.VERIFIED, 38],
-  [AnimalStatus.REGISTERED, 24],
-  [AnimalStatus.AVAILABLE_FOR_SALE, 16],
-  [AnimalStatus.OFFER_PENDING, 5],
-  [AnimalStatus.SOLD, 7],
-  [AnimalStatus.IN_TRANSIT, 3],
-  [AnimalStatus.RECEIVED, 2],
-  [AnimalStatus.PROCESSED, 3],
-  [AnimalStatus.FLAGGED, 1],
-  [AnimalStatus.DECEASED, 1],
-] as const;
-
-/** Typical mature live weight, used to keep generated weights plausible. */
-const WEIGHT_RANGE: Readonly<Record<string, readonly [number, number]>> = {
-  CATTLE: [180, 420],
-  GOAT: [18, 46],
-  SHEEP: [22, 52],
-  CAMEL: [320, 620],
-  DONKEY: [90, 180],
-};
-
-const AGE_RANGE: Readonly<Record<string, readonly [number, number]>> = {
-  CATTLE: [8, 96],
-  GOAT: [4, 60],
-  SHEEP: [4, 60],
-  CAMEL: [12, 144],
-  DONKEY: [12, 120],
-};
 
 export interface SeededAnimal extends AnimalSummary {
   readonly ownerId: Uuid;
@@ -124,116 +46,178 @@ export interface SeededAnimal extends AnimalSummary {
   readonly askingPrice: number | null;
 }
 
-/** Indicative price per kg by species, used to price listings sensibly. */
-const PRICE_PER_KG: Readonly<Record<string, number>> = {
-  CATTLE: 260,
-  GOAT: 420,
-  SHEEP: 400,
-  CAMEL: 220,
-  DONKEY: 130,
-};
+/** Chewele — Ahmed's ward. */
+const CHEWELE = '10c00000-0000-4000-8000-000000000031' as Uuid;
+/** Hirimani — where the trader and the abattoir operate. */
+const HIRIMANI = '10c00000-0000-4000-8000-000000000032' as Uuid;
 
-function roundTo(value: number, step: number): number {
-  return Math.round(value / step) * step;
-}
+/** Owners, by their fixture id. */
+const AHMED = uid(1);
+const AMINA = uid(3);
+const FATUMA = uid(6);
 
 /**
- * Build `count` animals owned by `ownerId`.
+ * One animal.
  *
- * `startSequence` continues the per-species counters so codes never collide
- * across owners, mirroring the PostgreSQL sequence the real system uses.
+ * `n` only has to be unique — it forms the UUID and keeps ids stable across
+ * reloads so a screenshot taken today still matches tomorrow.
  */
-export function generateAnimals(
-  ownerId: Uuid,
-  count: number,
-  seed: number,
-  counters: Record<string, number>,
-  /**
-   * The owner's home ward. A herd stays near the homestead: most animals are
-   * in that ward, a few in neighbouring ones for grazing. Scattering a
-   * smallholder's goats across the whole county — Kipini East is ~150km from
-   * Chewele — looks obviously wrong to anyone who knows Tana River.
-   */
-  homeWardId?: Uuid,
-): SeededAnimal[] {
-  const random = rng(seed);
-  const animals: SeededAnimal[] = [];
-
-  // Grazing stays within the sub-county. Neighbours-by-list-index looked fine
-  // until it put a Chewele farmer's goats in Kipini West, 150km away.
-  const nearbyWards: readonly Uuid[] =
-    homeWardId === undefined ? WARD_IDS : wardsInSameSubCounty(homeWardId);
-
-  for (let i = 0; i < count; i += 1) {
-    const speciesKey = weighted(random, SPECIES_WEIGHTS);
-    const species = SPECIES_BY_KEY[speciesKey];
-    if (species === undefined) continue;
-
-    counters[speciesKey] = (counters[speciesKey] ?? 0) + 1;
-    const code = formatAnimalCode(
-      speciesKey as Parameters<typeof formatAnimalCode>[0],
-      counters[speciesKey] as number,
-    );
-
-    const breeds = BREEDS.filter((b) => b.speciesId === species.id);
-    const chosenBreed = pick(random, breeds);
-
-    const [minAge, maxAge] = AGE_RANGE[speciesKey] ?? [6, 60];
-    const ageMonths = Math.floor(minAge + random() * (maxAge - minAge));
-
-    const [minW, maxW] = WEIGHT_RANGE[speciesKey] ?? [20, 60];
-    // Younger animals weigh less: scale toward the bottom of the range.
-    const maturity = Math.min(ageMonths / (maxAge * 0.6), 1);
-    const weightKg = Math.round(minW + (maxW - minW) * (0.35 + 0.65 * maturity) * (0.85 + random() * 0.3));
-
-    const status = weighted(random, STATUS_WEIGHTS);
-    const sex = weighted(random, [
-      [AnimalSex.FEMALE, 62],
-      [AnimalSex.MALE, 26],
-      [AnimalSex.CASTRATED_MALE, 12],
-    ] as const);
-
-    const verified =
-      status === AnimalStatus.REGISTERED
-        ? random() < 0.25
-          ? VerificationStatus.PENDING
-          : VerificationStatus.UNVERIFIED
-        : VerificationStatus.VERIFIED;
-
-    // Most of the herd sits in the home ward; the rest graze next door.
-    const locationId =
-      homeWardId !== undefined && random() < 0.7 ? homeWardId : pick(random, nearbyWards);
-
-    const forSale =
-      status === AnimalStatus.AVAILABLE_FOR_SALE || status === AnimalStatus.OFFER_PENDING;
-
-    const daysAgo = Math.floor(random() * 300) + 5;
-    const registeredAt = new Date(
-      Date.UTC(2026, 8, 9) - daysAgo * 86_400_000,
-    ).toISOString();
-
-    animals.push({
-      id: `an1ma1-0000-4000-8000-${String(seed * 1000 + i).padStart(12, '0')}` as Uuid,
-      code,
-      ownerId,
-      speciesKey,
-      breedName: chosenBreed?.name ?? null,
-      sex,
-      status,
-      verificationStatus: verified,
-      estimatedAgeMonths: ageMonths,
-      weightKg,
-      primaryPhotoUrl: null,
-      wardName: wardName(locationId),
-      locationId,
-      colourMarkings: pick(random, COLOURS),
-      distinguishingFeatures: pick(random, MARKS),
-      registeredAt,
-      askingPrice: forSale
-        ? roundTo(weightKg * (PRICE_PER_KG[speciesKey] ?? 300) * (0.9 + random() * 0.25), 500)
-        : null,
-    });
-  }
-
-  return animals;
+function animal(
+  n: number,
+  speciesKey: 'CATTLE' | 'GOAT' | 'SHEEP' | 'CAMEL' | 'DONKEY',
+  sequence: number,
+  fields: Omit<SeededAnimal, 'id' | 'code' | 'speciesKey' | 'wardName'>,
+): SeededAnimal {
+  return {
+    id: `an1ma100-0000-4000-8000-${String(n).padStart(12, '0')}` as Uuid,
+    code: formatAnimalCode(speciesKey, sequence),
+    speciesKey,
+    wardName: wardName(fields.locationId),
+    ...fields,
+  };
 }
+
+export const SEEDED_ANIMALS: readonly SeededAnimal[] = [
+  /* ----------------- Ahmed Hassan — farmer ----------------- */
+  animal(1, 'CATTLE', 1, {
+    ownerId: AHMED,
+    breedName: 'Orma Boran',
+    sex: AnimalSex.FEMALE,
+    status: AnimalStatus.AVAILABLE_FOR_SALE,
+    verificationStatus: VerificationStatus.VERIFIED,
+    estimatedAgeMonths: 46,
+    weightKg: 376,
+    primaryPhotoUrl: null,
+    locationId: CHEWELE,
+    colourMarkings: 'Fawn with white belly',
+    distinguishingFeatures: 'White star on forehead',
+    registeredAt: '2026-04-18T07:30:00.000Z',
+    askingPrice: 89_000,
+  }),
+  animal(2, 'GOAT', 1, {
+    ownerId: AHMED,
+    breedName: 'Galla',
+    sex: AnimalSex.MALE,
+    status: AnimalStatus.AVAILABLE_FOR_SALE,
+    verificationStatus: VerificationStatus.VERIFIED,
+    estimatedAgeMonths: 32,
+    weightKg: 41,
+    primaryPhotoUrl: null,
+    locationId: CHEWELE,
+    colourMarkings: 'White with brown head',
+    distinguishingFeatures: 'Notch on left ear',
+    registeredAt: '2026-05-02T06:15:00.000Z',
+    askingPrice: 17_500,
+  }),
+  animal(3, 'SHEEP', 1, {
+    ownerId: AHMED,
+    breedName: 'Red Maasai',
+    sex: AnimalSex.FEMALE,
+    status: AnimalStatus.OFFER_PENDING,
+    verificationStatus: VerificationStatus.VERIFIED,
+    estimatedAgeMonths: 19,
+    weightKg: 44,
+    primaryPhotoUrl: null,
+    locationId: CHEWELE,
+    colourMarkings: 'Dark red',
+    distinguishingFeatures: null,
+    registeredAt: '2026-06-11T08:05:00.000Z',
+    askingPrice: 20_000,
+  }),
+  animal(4, 'GOAT', 2, {
+    ownerId: AHMED,
+    breedName: 'Small East African',
+    sex: AnimalSex.CASTRATED_MALE,
+    status: AnimalStatus.SOLD,
+    verificationStatus: VerificationStatus.VERIFIED,
+    estimatedAgeMonths: 28,
+    weightKg: 38,
+    primaryPhotoUrl: null,
+    locationId: CHEWELE,
+    colourMarkings: 'Black with white patches',
+    distinguishingFeatures: 'Docked tail',
+    registeredAt: '2026-03-27T09:40:00.000Z',
+    askingPrice: null,
+  }),
+
+  /* ----------------- Amina Salim — trader ----------------- */
+  animal(5, 'CAMEL', 1, {
+    ownerId: AMINA,
+    breedName: 'Somali',
+    sex: AnimalSex.MALE,
+    // Bought at market and awaiting the movement-permit inspection before it
+    // can travel — which is what puts it in the veterinary queue.
+    status: AnimalStatus.REGISTERED,
+    verificationStatus: VerificationStatus.PENDING,
+    estimatedAgeMonths: 61,
+    weightKg: 448,
+    primaryPhotoUrl: null,
+    locationId: HIRIMANI,
+    colourMarkings: 'Light grey',
+    distinguishingFeatures: 'Scar on right flank',
+    registeredAt: '2026-08-22T11:20:00.000Z',
+    askingPrice: null,
+  }),
+  animal(6, 'GOAT', 3, {
+    ownerId: AMINA,
+    breedName: 'Galla',
+    sex: AnimalSex.FEMALE,
+    status: AnimalStatus.IN_TRANSIT,
+    verificationStatus: VerificationStatus.VERIFIED,
+    estimatedAgeMonths: 24,
+    weightKg: 36,
+    primaryPhotoUrl: null,
+    locationId: HIRIMANI,
+    colourMarkings: 'Tan with dark legs',
+    distinguishingFeatures: null,
+    registeredAt: '2026-07-09T07:00:00.000Z',
+    askingPrice: null,
+  }),
+
+  /* ----------------- Fatuma Noor — processor ----------------- */
+  animal(7, 'CATTLE', 2, {
+    ownerId: FATUMA,
+    breedName: 'Sahiwal',
+    sex: AnimalSex.MALE,
+    status: AnimalStatus.RECEIVED,
+    verificationStatus: VerificationStatus.VERIFIED,
+    estimatedAgeMonths: 53,
+    weightKg: 386,
+    primaryPhotoUrl: null,
+    locationId: HIRIMANI,
+    colourMarkings: 'Roan',
+    distinguishingFeatures: 'Broken left horn',
+    registeredAt: '2026-02-14T10:10:00.000Z',
+    askingPrice: null,
+  }),
+  animal(8, 'SHEEP', 2, {
+    ownerId: FATUMA,
+    breedName: 'Dorper cross',
+    sex: AnimalSex.CASTRATED_MALE,
+    status: AnimalStatus.PROCESSED,
+    verificationStatus: VerificationStatus.VERIFIED,
+    estimatedAgeMonths: 22,
+    weightKg: 47,
+    primaryPhotoUrl: null,
+    locationId: HIRIMANI,
+    colourMarkings: 'White and black patches',
+    distinguishingFeatures: null,
+    registeredAt: '2026-01-30T06:45:00.000Z',
+    askingPrice: null,
+  }),
+];
+
+/**
+ * The highest sequence issued per species.
+ *
+ * `registerAnimal` continues from here so a newly registered animal never
+ * collides with a seeded code, mirroring the PostgreSQL sequence the real
+ * system uses.
+ */
+export const SEEDED_COUNTERS: Record<string, number> = SEEDED_ANIMALS.reduce<
+  Record<string, number>
+>((counters, a) => {
+  const sequence = Number.parseInt(a.code.slice(a.code.indexOf('-') + 1), 10);
+  counters[a.speciesKey] = Math.max(counters[a.speciesKey] ?? 0, sequence);
+  return counters;
+}, {});

@@ -26,8 +26,6 @@ export interface MockAccount {
   readonly farmer?: FarmerProfile;
   readonly business?: BusinessProfile;
   readonly vet?: VetProfile;
-  /** How many animals to generate for this owner. */
-  readonly herdSize?: number;
 }
 
 const NOW = '2026-09-09T06:00:00.000Z';
@@ -38,11 +36,8 @@ export function uid(n: number): Uuid {
 
 /** Chewele, in Bura sub-county — where most of the demo activity happens. */
 const BURA_WARD = '10c00000-0000-4000-8000-000000000031' as Uuid;
-const KINAKOMBA_WARD = '10c00000-0000-4000-8000-000000000011' as Uuid;
 /** Hirimani, also in Bura — the trading and processing side. */
 const HIRIMANI_WARD = '10c00000-0000-4000-8000-000000000032' as Uuid;
-/** Bangale — the second trader's base. */
-const BANGALE_WARD = '10c00000-0000-4000-8000-000000000033' as Uuid;
 
 function profile(
   n: number,
@@ -71,7 +66,6 @@ export const MOCK_ACCOUNTS: readonly MockAccount[] = [
   /* ---------------- Farmers ---------------- */
   {
     password: 'Farmer123',
-    herdSize: 34,
     profile: profile(1, {
       role: UserRole.FARMER,
       fullName: 'Ahmed Hassan',
@@ -89,31 +83,10 @@ export const MOCK_ACCOUNTS: readonly MockAccount[] = [
         capturedAt: '2026-03-14T09:22:00.000Z',
       },
       primarySpeciesId: null,
-      declaredHerdSize: 34,
+      // Matches the animals actually seeded for him, so the herd size shown on
+      // the admin user row agrees with the list behind it.
+      declaredHerdSize: 4,
       createdAt: '2026-03-14T09:22:00.000Z',
-      updatedAt: NOW,
-    },
-  },
-  {
-    password: 'Farmer123',
-    herdSize: 21,
-    profile: profile(2, {
-      role: UserRole.FARMER,
-      fullName: 'Halima Abdi',
-      phone: '+254723456789',
-      preferredLanguage: Language.SW,
-      averageRating: 4.4,
-      completedTransactions: 6,
-      locationId: KINAKOMBA_WARD,
-      locationPath: locationPathFor(KINAKOMBA_WARD),
-    }),
-    farmer: {
-      profileId: uid(2),
-      nationalId: '31245678',
-      homestead: null,
-      primarySpeciesId: null,
-      declaredHerdSize: 21,
-      createdAt: '2026-04-02T11:05:00.000Z',
       updatedAt: NOW,
     },
   },
@@ -142,33 +115,6 @@ export const MOCK_ACCOUNTS: readonly MockAccount[] = [
       facilityAddress: 'Hola Town, opposite the livestock market',
       unverifiedOfferCeiling: null,
       createdAt: '2026-02-19T08:00:00.000Z',
-      updatedAt: NOW,
-    },
-  },
-  {
-    password: 'Trader123',
-    profile: profile(4, {
-      role: UserRole.TRADER,
-      fullName: 'Peter Mwangi',
-      phone: '+254745678901',
-      email: 'peter@savannahlivestock.co.ke',
-      // Unverified on purpose: demonstrates the offer ceiling and the
-      // browse-but-do-not-transact gate.
-      verificationStatus: VerificationStatus.PENDING,
-      completedTransactions: 0,
-      locationId: BANGALE_WARD,
-      locationPath: locationPathFor(BANGALE_WARD),
-    }),
-    business: {
-      profileId: uid(4),
-      businessName: 'Savannah Livestock',
-      licenceNumber: 'TRC/LVS/2026/0451',
-      kraPin: 'A987654321B',
-      businessType: BusinessType.TRADER,
-      locationId: null,
-      facilityAddress: 'Hola Town',
-      unverifiedOfferCeiling: 50_000,
-      createdAt: '2026-08-28T14:30:00.000Z',
       updatedAt: NOW,
     },
   },

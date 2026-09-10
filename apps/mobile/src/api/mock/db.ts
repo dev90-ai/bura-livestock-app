@@ -10,7 +10,7 @@
 
 import { MOCK_ACCOUNTS, uid } from './seed/users';
 import { BREEDS, wardName } from './seed/reference';
-import { generateAnimals, type SeededAnimal } from './seed/animals';
+import { SEEDED_ANIMALS, SEEDED_COUNTERS, type SeededAnimal } from './seed/animals';
 import {
   AnimalStatus,
   UserRole,
@@ -23,21 +23,11 @@ import {
  * Animals
  * ------------------------------------------------------------------ */
 
-const counters: Record<string, number> = {};
+/** Continues the seeded per-species sequences, so new codes never collide. */
+const counters: Record<string, number> = { ...SEEDED_COUNTERS };
 
 /** Every animal in the county, across all owners. */
-export const ALL_ANIMALS: readonly SeededAnimal[] = MOCK_ACCOUNTS.filter(
-  (a) => a.herdSize !== undefined,
-).flatMap((account, index) =>
-  generateAnimals(
-    account.profile.id,
-    account.herdSize as number,
-    // Distinct seeds so two farmers do not get identical herds.
-    1000 + index * 137,
-    counters,
-    account.profile.locationId ?? undefined,
-  ),
-);
+export const ALL_ANIMALS: readonly SeededAnimal[] = SEEDED_ANIMALS;
 
 /**
  * Animals registered during this session, newest first.
