@@ -1,0 +1,52 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_ADAPTER": "supabase",
+        "EXPO_PUBLIC_APP_ENV": "development",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://dmdavblysxhqgofxccer.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRtZGF2Ymx5c3hocWdvZnhjY2VyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5ODIyNDMsImV4cCI6MjEwNDU1ODI0M30.iBEHXLqCX60eoU6g4PEwFefrpegiWhRvKDT5oB6zJs0",
+        "EXPO_PUBLIC_TRACE_BASE_URL": "https://trace.tanariver.go.ke"
+      }
+    },
+
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_ADAPTER": "supabase",
+        "EXPO_PUBLIC_APP_ENV": "staging",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://dmdavblysxhqgofxccer.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRtZGF2Ymx5c3hocWdvZnhjY2VyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5ODIyNDMsImV4cCI6MjEwNDU1ODI0M30.iBEHXLqCX60eoU6g4PEwFefrpegiWhRvKDT5oB6zJs0",
+        "EXPO_PUBLIC_TRACE_BASE_URL": "https://trace.tanariver.go.ke"
+      }
+    },
+
+    "production": {
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_ADAPTER": "supabase",
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://dmdavblysxhqgofxccer.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRtZGF2Ymx5c3hocWdvZnhjY2VyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5ODIyNDMsImV4cCI6MjEwNDU1ODI0M30.iBEHXLqCX60eoU6g4PEwFefrpegiWhRvKDT5oB6zJs0",
+        "EXPO_PUBLIC_TRACE_BASE_URL": "https://trace.tanariver.go.ke"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
