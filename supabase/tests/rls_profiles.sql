@@ -280,6 +280,45 @@ begin
   raise notice 'PASS  display name is masked (%)', shown;
 end $$;
 
+-- The view must NOT be security definer. A definer view bypasses row level
+-- security on profiles, so it would keep serving rows that a future, tighter
+-- policy was written to withhold.
+do $$
+declare opts text[];
+begin
+  select c.reloptions into opts
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relname = 'public_profiles';
+
+  -- Postgres normalises the stored value, so match on either spelling rather
+  -- than assuming one. An absent option means definer rights, which is the
+  -- case this test exists to catch.
+  if not exists (
+    select 1 from unnest(coalesce(opts, '{}')) as o
+    where o ~* '^security_invoker=(on|true)$'
+  ) then
+    raise exception
+      'public_profiles is not security_invoker; it would bypass RLS on profiles. options=%',
+      coalesce(opts, '{}');
+  end if;
+  raise notice 'PASS  public_profiles runs with security_invoker (inherits RLS)';
+end $$;
+
+-- An authenticated caller must still be able to read it, or the fix broke it.
+do $$
+declare visible integer;
+begin
+  perform tests_login_as('22222222-2222-4222-8222-222222222222');
+  select count(*) into visible from public_profiles;
+  perform tests_reset();
+
+  if visible = 0 then
+    raise exception 'public_profiles returned nothing to an authenticated user';
+  end if;
+  raise notice 'PASS  authenticated caller can read public_profiles (% rows)', visible;
+end $$;
+
 -- ---------------------------------------------------------------------------
 -- 7. Anonymous callers get nothing
 -- ---------------------------------------------------------------------------
