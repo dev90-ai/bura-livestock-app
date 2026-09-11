@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Bura Livestock — Technical Documentation</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 16mm; }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: "Segoe UI", -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    color: #1B2A24;
+    font-size: 10.5pt;
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  /* ---------- Cover ---------- */
+  .cover {
+    height: 247mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    page-break-after: always;
+    border-top: 10px solid #14663F;
+    padding-top: 24mm;
+  }
+  .cover .eyebrow {
+    font-size: 10pt; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #5A6B63; margin-bottom: 10mm;
+  }
+  .cover h1 { font-size: 34pt; line-height: 1.1; margin: 0 0 4mm; color: #14663F; }
+  .cover .sub { font-size: 14pt; color: #3A4A43; margin-bottom: 16mm; font-weight: 300; }
+  .cover .tagline {
+    border-left: 4px solid #C9971B; padding: 4mm 0 4mm 6mm;
+    font-size: 12pt; color: #3A4A43; margin-bottom: 18mm;
+  }
+  .cover .facts { display: flex; gap: 14mm; flex-wrap: wrap; }
+  .cover .fact span {
+    display: block; font-size: 8.5pt; text-transform: uppercase;
+    letter-spacing: 0.08em; color: #5A6B63;
+  }
+  .cover .fact strong { font-size: 12pt; color: #14663F; font-weight: 600; }
+
+  /* ---------- Structure ---------- */
+  h2 {
+    font-size: 15pt; color: #14663F; margin: 0 0 3mm;
+    padding-bottom: 2mm; border-bottom: 2px solid #14663F;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 11.5pt; color: #1B2A24; margin: 7mm 0 2mm;
+    page-break-after: avoid;
+  }
+  h4 { font-size: 10.5pt; color: #3A4A43; margin: 5mm 0 1.5mm; page-break-after: avoid; }
+  section { page-break-before: always; }
+  section.cont { page-break-before: auto; }
+  p { margin: 0 0 3mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 5mm; }
+  li { margin-bottom: 1.2mm; }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 9pt; background: #F1F5F3; padding: 0.4mm 1.2mm;
+    border-radius: 2px; color: #14663F;
+  }
+  pre {
+    background: #F7FAF8; border: 1px solid #DCE5E0; border-left: 3px solid #14663F;
+    padding: 3mm 4mm; font-family: Consolas, "Courier New", monospace;
+    font-size: 8.5pt; line-height: 1.45; overflow: hidden;
+    white-space: pre-wrap; page-break-inside: avoid; margin: 0 0 4mm;
+  }
+  pre code { background: none; padding: 0; color: #1B2A24; }
+
+  table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; page-break-inside: avoid; }
+  th {
+    text-align: left; font-size: 8.5pt; text-transform: uppercase;
+    letter-spacing: 0.05em; color: #5A6B63;
+    border-bottom: 1.5px solid #B9C7C0; padding: 2mm 2.5mm;
+  }
+  td { padding: 2mm 2.5mm; border-bottom: 1px solid #ECF1EE; font-size: 9.5pt; vertical-align: top; }
+  tr:nth-child(even) td { background: #FAFCFB; }
+  td.mono, th.mono { font-family: Consolas, monospace; font-size: 8.5pt; }
+
+  .note {
+    background: #F4F7F5; border: 1px solid #DCE5E0; border-left: 3px solid #C9971B;
+    padding: 3mm 4mm; margin: 0 0 4mm; font-size: 9.5pt; page-break-inside: avoid;
+  }
+  .note strong { color: #8A6410; }
+
+  .rule {
+    background: #FBF6EC; border: 1px solid #E8DCC0; border-left: 3px solid #14663F;
+    padding: 3mm 4mm; margin: 0 0 4mm; font-size: 9.5pt; page-break-inside: avoid;
+  }
+
+  .role {
+    border: 1px solid #DCE5E0; padding: 4mm; margin-bottom: 4mm;
+    page-break-inside: avoid;
+  }
+  .role .head { display: flex; align-items: baseline; gap: 3mm; margin-bottom: 2mm; }
+  .role .num {
+    font-size: 9pt; font-weight: 700; color: #FFFFFF; background: #14663F;
+    border-radius: 50%; width: 6mm; height: 6mm; display: inline-block;
+    text-align: center; line-height: 6mm; flex: none;
+  }
+  .role h3 { margin: 0; font-size: 12pt; color: #14663F; }
+  .role .who { font-size: 9pt; color: #5A6B63; }
+  .tabs { margin-top: 2mm; font-size: 8.5pt; color: #3A4A43; }
+  .tabs span {
+    display: inline-block; border: 1px solid #DCE5E0; background: #F7FAF8;
+    padding: 0.8mm 2mm; margin: 0 1mm 1mm 0; border-radius: 2px;
+    font-family: Consolas, monospace;
+  }
+
+  .chain { font-size: 9pt; line-height: 1.9; }
+  .chain b { color: #14663F; }
+
+  .status-done { color: #1B7A4B; font-weight: 600; }
+  .status-part { color: #8A6410; font-weight: 600; }
+  .status-todo { color: #7A8680; }
+
+  footer {
+    position: fixed; bottom: 6mm; left: 0; right: 0;
+    font-size: 8pt; color: #8A968F; text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<div class="cover">
+  <div class="eyebrow">Tana River County · Technical Documentation</div>
+  <h1>Bura Livestock</h1>
+  <div class="sub">Centralised livestock identification, traceability,<br />trading and meat processing platform</div>
+
+  <div class="tagline">
+    <strong>One animal. One digital identity.</strong><br />
+    Carried by a QR-coded ear tag, from the homestead to the meat counter.
+  </div>
+
+  <div class="facts">
+    <div class="fact"><span>User roles</span><strong>5</strong></div>
+    <div class="fact"><span>Platform</span><strong>Android · iOS</strong></div>
+    <div class="fact"><span>Framework</span><strong>Expo SDK 57</strong></div>
+    <div class="fact"><span>Backend</span><strong>Supabase</strong></div>
+    <div class="fact"><span>Languages</span><strong>English · Kiswahili</strong></div>
+  </div>
+</div>
+
+<!-- ============================== 1. OVERVIEW ============================== -->
+<section class="cont">
+  <h2>1. Overview</h2>
+
+  <h3>1.1 The problem</h3>
+  <p>
+    Livestock information in Bura is fragmented and paper-based. An animal changes
+    hands several times between the pastoralist and the meat counter, and at no point
+    is there a reliable record of where it came from, who owned it, whether it was
+    healthy, or whether it was legitimately acquired.
+  </p>
+  <p>This has four consequences:</p>
+  <ul>
+    <li><strong>Theft is difficult to contest.</strong> Without a registry, ownership is a matter of assertion.</li>
+    <li><strong>Disease spreads unchecked.</strong> No movement history means no way to trace an outbreak backwards.</li>
+    <li><strong>Farmers are price-takers.</strong> No market visibility, so the buyer sets the price.</li>
+    <li><strong>Meat is untraceable.</strong> A consumer cannot know which farm a cut came from.</li>
+  </ul>
+
+  <h3>1.2 The approach</h3>
+  <p>
+    Every animal is issued <strong>one digital identity</strong> at registration, carried
+    physically by a QR-coded ear tag and backed by a database record. Every subsequent
+    event — a health inspection, a sale, a movement, a slaughter — is appended to that
+    identity rather than recorded separately. The identity is the spine of the system.
+  </p>
+
+  <h3>1.3 The chain</h3>
+  <p class="chain">
+    <b>Registered</b> → <b>Identified</b> (QR ear tag issued) → <b>Health-verified</b>
+    (veterinary inspection) → <b>Listed</b> (marketplace) → <b>Traded</b> (offer, negotiation,
+    payment) → <b>Ownership transferred</b> → <b>Moved</b> (permit issued) →
+    <b>Received</b> by processor → <b>Inspected</b> → <b>Slaughtered</b> →
+    <b>Processed</b> into a meat batch → <b>Traceable</b> back to the original farmer.
+  </p>
+
+  <div class="rule">
+    <strong>Design rule.</strong> An animal record is append-only in spirit: the system
+    adds events to a history rather than overwriting state. This is what makes a dispute
+    resolvable months later, and what makes an outbreak traceable backwards.
+  </div>
+</section>
+
+<!-- ============================== 2. ROLES ============================== -->
+<section>
+  <h2>2. User roles</h2>
+
+  <p>
+    The platform has <strong>five roles</strong>. Four are selectable by the user at
+    sign-up; the fifth — Administrator — is provisioned internally by the county and
+    cannot be claimed through the sign-up form. Each role gets its own navigation shell,
+    its own accent colour, and its own set of screens.
+  </p>
+
+  <div class="note">
+    <strong>Enforced, not suggested.</strong> The role a user requests at sign-up is
+    validated by a database trigger, which resolves anything other than the four
+    selectable roles to <code>FARMER</code>. Requesting <code>ADMIN</code> during sign-up
+    does not produce an administrator. See §6.3.
+  </div>
+
+  <div class="role">
+    <div class="head"><span class="num">1</span><h3>Farmer</h3></div>
+    <div class="who">The pastoralist or smallholder who owns the animals. The source of record.</div>
+    <h4>Responsibilities</h4>
+    <ul>
+      <li>Register animals and capture their identifying details, photographs and location</li>
+      <li>Request veterinary inspection and hold the resulting health record</li>
+      <li>List verified animals on the marketplace and set an asking price</li>
+      <li>Receive, negotiate, accept or decline offers from traders</li>
+      <li>Transfer ownership on completed sale and receive payment</li>
+      <li>Export a herd report</li>
+    </ul>
+    <div class="tabs">
+      <span>Home</span><span>Livestock</span><span>Marketplace</span><span>Sales</span><span>Profile</span>
+    </div>
+  </div>
+
+  <div class="role">
+    <div class="head"><span class="num">2</span><h3>Trader / Buyer</h3></div>
+    <div class="who">Buys livestock from farmers, for resale or for processing.</div>
+    <h4>Responsibilities</h4>
+    <ul>
+      <li>Browse and filter the county marketplace by species, breed, ward, price and verification status</li>
+      <li>Scan an animal's ear tag to confirm its identity and history before buying</li>
+      <li>Place offers and counter-offers; negotiate to an agreed price</li>
+      <li>Pay, take ownership transfer, and arrange movement under permit</li>
+      <li>Export a trading report</li>
+    </ul>
+    <div class="tabs">
+      <span>Home</span><span>Market</span><span>Scan ●</span><span>Purchases</span><span>Profile</span>
+    </div>
+  </div>
+
+  <div class="role">
+    <div class="head"><span class="num">3</span><h3>Veterinary Officer</h3></div>
+    <div class="who">County animal-health officer. The only role that can certify an animal as healthy.</div>
+    <h4>Responsibilities</h4>
+    <ul>
+      <li>Work an inspection queue of animals awaiting verification</li>
+      <li>Record health examinations, vaccinations and treatments against an animal's identity</li>
+      <li>Verify an animal — the gate that allows it to be listed for sale</li>
+      <li>Flag an animal on suspicion of disease, blocking it from trade</li>
+      <li>Raise outbreak alerts for a ward</li>
+      <li>Export a veterinary report</li>
+    </ul>
+    <div class="tabs">
+      <span>Home</span><span>Inspections</span><span>Scan ●</span><span>Animals</span><span>Profile</span>
+    </div>
+  </div>
+
+  <div class="role">
+    <div class="head"><span class="num">4</span><h3>Meat Processor</h3></div>
+    <div class="who">Abattoir or butchery. Where the live animal becomes a traceable meat batch.</div>
+    <h4>Responsibilities</h4>
+    <ul>
+      <li>Receive incoming animals and confirm identity by scanning the ear tag</li>
+      <li>Record ante-mortem inspection and processing stages</li>
+      <li>Produce meat batches, each linked back to the individual animal it came from</li>
+      <li>Record carcass weights and dressing yields</li>
+      <li>Publish a consumer-facing trace code for a batch</li>
+      <li>Export a processing report</li>
+    </ul>
+    <div class="tabs">
+      <span>Home</span><span>Receive</span><span>Processing</span><span>Batches</span><span>Profile</span>
+    </div>
+  </div>
+
+  <div class="role">
+    <div class="head"><span class="num">5</span><h3>County Administrator</h3></div>
+    <div class="who">County livestock office. Oversight, not participation — provisioned internally.</div>
+    <h4>Responsibilities</h4>
+    <ul>
+      <li>Review and verify user accounts and business licences</li>
+      <li>Monitor the county livestock register across all wards</li>
+      <li>Read the audit log of system activity</li>
+      <li>Oversee disputes and flagged animals</li>
+      <li>Export a county livestock report</li>
+    </ul>
+    <div class="tabs">
+      <span>Dashboard</span><span>Users</span><span>Livestock</span><span>Activity</span><span>More</span>
+    </div>
+  </div>
+
+  <div class="note">
+    <strong>●</strong> marks the raised centre action in the tab bar. Traders and
+    veterinary officers scan constantly, so scanning is their centre button. Farmers and
+    processors scan rarely, so their centre position is given to the work they actually do.
+  </div>
+</section>
+
+<!-- ============================== 3. PERMISSIONS ============================== -->
+<section>
+  <h2>3. What each role may do</h2>
+
+  <p>
+    The table below is the intended permission model. Everything marked
+    <span class="status-done">enforced</span> is currently enforced by the database
+    itself, not merely hidden in the interface.
+  </p>
+
+  <table>
+    <thead>
+      <tr><th>Action</th><th>Farmer</th><th>Trader</th><th>Vet</th><th>Processor</th><th>Admin</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Register an animal</td><td>Yes</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>View own animals</td><td>Yes</td><td>Yes</td><td>—</td><td>Yes</td><td>—</td></tr>
+      <tr><td>View all county animals</td><td>—</td><td>—</td><td>Yes</td><td>—</td><td>Yes</td></tr>
+      <tr><td>Verify animal health</td><td>—</td><td>—</td><td><strong>Only</strong></td><td>—</td><td>—</td></tr>
+      <tr><td>Flag an animal</td><td>—</td><td>—</td><td>Yes</td><td>—</td><td>Yes</td></tr>
+      <tr><td>List for sale</td><td>Yes</td><td>Yes</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Place an offer</td><td>—</td><td>Yes</td><td>—</td><td>Yes</td><td>—</td></tr>
+      <tr><td>Accept an offer</td><td>Yes</td><td>Yes</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Confirm payment</td><td colspan="5"><strong>System only</strong> — reserved to the server, never a client</td></tr>
+      <tr><td>Transfer ownership</td><td colspan="5"><strong>System only</strong> — a consequence of payment, not an action</td></tr>
+      <tr><td>Record slaughter</td><td>—</td><td>—</td><td>—</td><td>Yes</td><td>—</td></tr>
+      <tr><td>Create a meat batch</td><td>—</td><td>—</td><td>—</td><td>Yes</td><td>—</td></tr>
+      <tr><td>Verify a user account</td><td>—</td><td>—</td><td>—</td><td>—</td><td>Yes</td></tr>
+      <tr><td>Read another user's inbox</td><td colspan="5"><strong>Nobody</strong> — including administrators</td></tr>
+      <tr><td>Create a notification</td><td colspan="5"><strong>Nobody</strong> — server-minted only</td></tr>
+    </tbody>
+  </table>
+
+  <div class="rule">
+    <strong>Two actions belong to no user.</strong> <em>Payment confirmed</em> and
+    <em>ownership transferred</em> are reserved to the system actor in the transaction
+    state machine. No client — however privileged — can assert that money arrived or that
+    an animal changed hands. Those facts are established server-side or not at all.
+  </div>
+</section>
+
+<!-- ============================== 4. ARCHITECTURE ============================== -->
+<section>
+  <h2>4. Architecture</h2>
+
+  <h3>4.1 Repository layout</h3>
+<pre><code>bura-livestock/
+├── apps/
+│   └── mobile/           Expo SDK 57 · expo-router · React Native
+│       ├── app/          File-based routes (five role shells + root screens)
+│       ├── src/
+│       │   ├── api/      API client: mock and Supabase adapters
+│       │   ├── components/  Shared UI and per-domain components
+│       │   ├── features/    Hooks per domain (auth, notifications, reports)
+│       │   ├── i18n/        English and Kiswahili bundles
+│       │   ├── stores/      Zustand session state
+│       │   └── theme/       Theme provider over shared tokens
+│       └── __tests__/    Jest suites
+├── packages/
+│   └── core/             @bura/core — the shared contract
+│       ├── domain/       Enums, models, role specs, state machines
+│       ├── schemas/      Zod validation shared by client and server
+│       ├── api/          Service interfaces (the BuraApi contract)
+│       ├── database/     Generated Postgres types
+│       └── theme/        Design tokens
+├── supabase/
+│   ├── migrations/       Schema as ordered SQL
+│   ├── tests/            Row Level Security tests
+│   └── *.mjs             Seeding and maintenance scripts
+├── docs/                 This document, architecture and permission notes
+└── tools/                Brand asset generation</code></pre>
+
+  <h3>4.2 The shared core</h3>
+  <p>
+    <code>@bura/core</code> holds everything the mobile app, the future admin console and
+    the database must agree on: the controlled vocabulary, entity shapes, validation
+    schemas, state machines and design tokens. It is consumed as TypeScript source with
+    no build step, so a change is visible to every consumer immediately.
+  </p>
+  <p>
+    The vocabulary is defined once and maps 1:1 onto PostgreSQL enum types. A test asserts
+    that parity, so the TypeScript and the database cannot drift apart silently.
+  </p>
+
+  <h3>4.3 The API adapter</h3>
+  <p>
+    Screens never talk to a backend. They depend on a single <code>BuraApi</code>
+    interface, and which implementation backs it is decided by one environment variable:
+  </p>
+<pre><code>EXPO_PUBLIC_API_ADAPTER = mock | supabase</code></pre>
+  <p>
+    Two adapters implement the same interface. The mock serves a deterministic in-memory
+    dataset; the Supabase adapter talks to the real backend. Swapping between them changes
+    no screen code, which is what allowed the entire interface to be built and demonstrated
+    before the backend existed.
+  </p>
+
+  <h3>4.4 State ownership</h3>
+  <table>
+    <thead><tr><th>Kind of state</th><th>Owned by</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Server data</td><td>TanStack Query</td><td>Caching, refetching and invalidation are its job, not a store's</td></tr>
+      <tr><td>Session</td><td>Zustand</td><td>Small, synchronous, read everywhere</td></tr>
+      <tr><td>Credentials</td><td>expo-secure-store</td><td>Keychain / EncryptedSharedPreferences, never plain storage</td></tr>
+      <tr><td>Form state</td><td>React Hook Form + Zod</td><td>Validation shared with the server via the same schema</td></tr>
+      <tr><td>Navigation</td><td>expo-router</td><td>File-based routes; the session guard lives in one place</td></tr>
+    </tbody>
+  </table>
+
+  <h3>4.5 Navigation</h3>
+  <p>
+    Each role has a route group — <code>(farmer)</code>, <code>(trader)</code>,
+    <code>(vet)</code>, <code>(processor)</code>, <code>(admin)</code> — with its own tab
+    shell. A guard in the root layout watches session state and moves the user; screens
+    never navigate between the authenticated and unauthenticated worlds themselves.
+  </p>
+  <div class="note">
+    <strong>Constraint worth knowing.</strong> The tab navigator discovers screens by
+    statically walking its children. A route nested inside a role group but absent from
+    that group's tab list is unreachable. Detail screens — animal profile, registration,
+    scanner, notifications — therefore live at the root, which also gives them the correct
+    behaviour of covering the tab bar.
+  </div>
+</section>
+
+<!-- ============================== 5. STACK ============================== -->
+<section>
+  <h2>5. Technology stack</h2>
+
+  <table>
+    <thead><tr><th>Concern</th><th>Choice</th><th class="mono">Version</th></tr></thead>
+    <tbody>
+      <tr><td>Mobile framework</td><td>Expo (managed)</td><td class="mono">SDK 57.0.21</td></tr>
+      <tr><td>Runtime</td><td>React Native</td><td class="mono">0.86.3</td></tr>
+      <tr><td>UI library</td><td>React</td><td class="mono">19.2.3</td></tr>
+      <tr><td>Language</td><td>TypeScript (strict)</td><td class="mono">6.0.3</td></tr>
+      <tr><td>Navigation</td><td>expo-router</td><td class="mono">57.0.20</td></tr>
+      <tr><td>Backend</td><td>Supabase (Postgres, Auth, Storage)</td><td class="mono">—</td></tr>
+      <tr><td>Backend client</td><td>@supabase/supabase-js</td><td class="mono">2.116.0</td></tr>
+      <tr><td>Server state</td><td>TanStack Query</td><td class="mono">5.102.8</td></tr>
+      <tr><td>Client state</td><td>Zustand</td><td class="mono">5.0.15</td></tr>
+      <tr><td>Forms</td><td>React Hook Form</td><td class="mono">7.87.0</td></tr>
+      <tr><td>Validation</td><td>Zod</td><td class="mono">4.5.4</td></tr>
+      <tr><td>Localisation</td><td>i18next</td><td class="mono">26.4.2</td></tr>
+      <tr><td>Camera / scanning</td><td>expo-camera</td><td class="mono">57.0.4</td></tr>
+      <tr><td>QR rendering</td><td>react-native-qrcode-svg</td><td class="mono">6.3.24</td></tr>
+      <tr><td>PDF export</td><td>expo-print</td><td class="mono">57.0.1</td></tr>
+      <tr><td>Offline store</td><td>expo-sqlite</td><td class="mono">57.0.2</td></tr>
+      <tr><td>Secure storage</td><td>expo-secure-store</td><td class="mono">57.0.3</td></tr>
+      <tr><td>Build &amp; distribution</td><td>EAS Build</td><td class="mono">—</td></tr>
+      <tr><td>Testing</td><td>Jest + jest-expo</td><td class="mono">—</td></tr>
+    </tbody>
+  </table>
+
+  <h3>5.1 Planned integrations</h3>
+  <ul>
+    <li><strong>M-Pesa (Daraja API)</strong> — payment for livestock transactions</li>
+    <li><strong>Africa's Talking</strong> — SMS for the critical notification set, since not every user has a smartphone permanently online</li>
+  </ul>
+</section>
+
+<!-- ============================== 6. SECURITY ============================== -->
+<section>
+  <h2>6. Security model</h2>
+
+  <p>
+    Security is enforced at the database, not in the interface. A hidden button is a
+    convenience; a Row Level Security policy is a control. The client is treated as
+    untrusted throughout.
+  </p>
+
+  <h3>6.1 Default deny</h3>
+  <p>
+    Every table has Row Level Security enabled and grants nothing by default. Access is
+    added by explicit policy, one action at a time. The current schema carries
+    <strong>32 policies</strong> across <strong>12 tables</strong>, supported by
+    <strong>12 database functions</strong>.
+  </p>
+
+  <h3>6.2 Role is read from the database, never from the client</h3>
+  <p>
+    A caller's role is resolved by a <code>SECURITY DEFINER</code> helper that reads the
+    <code>profiles</code> table. It is never taken from a JWT claim, a request body, or
+    anything else a client can influence — a token claim is fixed at issue time and would
+    go stale the moment an administrator changed a role.
+  </p>
+
+  <h3>6.3 Sign-up cannot mint an administrator</h3>
+  <p>
+    There is exactly one moment a client states a role: the sign-up metadata. A trigger
+    validates it there and never trusts it again. Anything that is not one of the four
+    selectable roles — including an explicit request for <code>ADMIN</code> — resolves to
+    <code>FARMER</code>.
+  </p>
+<pre><code>resolved := case requested
+  when 'FARMER'      then 'FARMER'
+  when 'TRADER'      then 'TRADER'
+  when 'VET_OFFICER' then 'VET_OFFICER'
+  when 'PROCESSOR'   then 'PROCESSOR'
+  -- 'ADMIN' and anything unknown land here on purpose.
+  else 'FARMER'
+end;</code></pre>
+
+  <h3>6.4 Column guards</h3>
+  <p>
+    An <code>UPDATE</code> policy restricts <em>which rows</em> may be written, never
+    <em>which columns</em>. Trigger-based guards close that gap: a user may update their
+    own profile but not their own role or verification status, and may mark a notification
+    read but not rewrite what it says or where it links.
+  </p>
+
+  <h3>6.5 Notifications are a trusted channel</h3>
+  <div class="rule">
+    The <code>notifications</code> table has <strong>no INSERT policy at all</strong> — not
+    even for your own account. A notification says "Payment received" or "Ownership
+    transferred", and the app renders it as a system message. A client able to write one
+    could phish any user in the county. Rows are minted server-side only.
+  </div>
+
+  <h3>6.6 Key handling</h3>
+  <table>
+    <thead><tr><th>Secret</th><th>Where it lives</th><th>Reachable from the app?</th></tr></thead>
+    <tbody>
+      <tr><td>Supabase anon key</td><td class="mono">EXPO_PUBLIC_*</td><td>Yes — publishable by design, grants nothing under default-deny RLS</td></tr>
+      <tr><td>Supabase service-role key</td><td class="mono">.env.server</td><td><strong>No</strong> — bypasses RLS entirely</td></tr>
+      <tr><td>QR signing secret</td><td class="mono">.env.server</td><td><strong>No</strong></td></tr>
+      <tr><td>M-Pesa credentials</td><td class="mono">.env.server</td><td><strong>No</strong></td></tr>
+      <tr><td>SMS gateway key</td><td class="mono">.env.server</td><td><strong>No</strong></td></tr>
+    </tbody>
+  </table>
+  <p>
+    Any variable prefixed <code>EXPO_PUBLIC_</code> is inlined into the app bundle and is
+    therefore public. The absence of that prefix is the safety net: privileged values are
+    unreachable from app code by construction, not by discipline. A runtime check also
+    refuses to start if a service-role key is ever pasted where the anon key belongs.
+  </p>
+
+  <h3>6.7 Session storage</h3>
+  <p>
+    Sessions are kept in <code>expo-secure-store</code> — Keychain on iOS,
+    EncryptedSharedPreferences on Android — never in plain storage. A refresh token is a
+    bearer credential valid for weeks. Because secure storage caps a value at roughly 2 KB
+    and a session exceeds that, the adapter splits the value across keys and writes the
+    header last, so an interrupted write reads as absent rather than as a corrupt session.
+  </p>
+
+  <h3>6.8 Client-side signing is deliberately absent</h3>
+  <p>
+    The QR payload codec can parse and validate structure, but contains no signing helper.
+    A signature produced on a device is a signature an attacker can produce. Tag signatures
+    are issued and verified server-side.
+  </p>
+
+  <h3>6.9 Security testing</h3>
+  <p>
+    The security suites assert <em>refusals</em>, not successes. Each test attempts a
+    forbidden operation and passes only when the database rejects it — cross-user reads,
+    privilege escalation, forged notifications, column tampering, unauthorised deletes.
+    This approach has already caught real defects during development.
+  </p>
+</section>
+
+<!-- ============================== 7. DATA MODEL ============================== -->
+<section>
+  <h2>7. Data model</h2>
+
+  <h3>7.1 Controlled vocabulary</h3>
+  <p>
+    <strong>35 PostgreSQL enum types</strong> define every controlled value in the system —
+    roles, animal species and status, verification states, transaction states, notification
+    types and categories, and so on. Each maps 1:1 to a TypeScript constant, with a test
+    enforcing parity.
+  </p>
+
+  <h3>7.2 Tables currently deployed</h3>
+  <table>
+    <thead><tr><th>Table</th><th>Holds</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">profiles</td><td>Every user: role, name, phone, verification and account status, ward</td></tr>
+      <tr><td class="mono">farmer_profiles</td><td>National ID, homestead location, declared herd size</td></tr>
+      <tr><td class="mono">business_profiles</td><td>Business name, licence, KRA PIN, facility address</td></tr>
+      <tr><td class="mono">vet_profiles</td><td>Registration and practice licence numbers</td></tr>
+      <tr><td class="mono">vet_assigned_locations</td><td>Which wards an officer covers</td></tr>
+      <tr><td class="mono">user_documents</td><td>Uploaded verification documents</td></tr>
+      <tr><td class="mono">species</td><td>Cattle, goat, sheep, camel, donkey</td></tr>
+      <tr><td class="mono">breeds</td><td>14 breeds, flagged indigenous or exotic</td></tr>
+      <tr><td class="mono">locations</td><td>County, sub-counties and wards as a hierarchy</td></tr>
+      <tr><td class="mono">notifications</td><td>Per-user inbox; translation keys and parameters, not prose</td></tr>
+      <tr><td class="mono">notification_preferences</td><td>Per-category channel choices</td></tr>
+      <tr><td class="mono">push_tokens</td><td>Device push registration</td></tr>
+    </tbody>
+  </table>
+
+  <h3>7.3 Reference data</h3>
+  <p>
+    The location hierarchy is the real gazetted structure of Tana River County:
+    <strong>3 sub-counties</strong> (Bura, Galole, Garsen) and <strong>14 wards</strong>.
+    Breeds reflect what is actually kept in the region — Orma Boran, Galla, Red Maasai,
+    Somali camel — rather than a generic list.
+  </p>
+
+  <h3>7.4 Identity format</h3>
+  <p>
+    Animal codes are issued per species from a database sequence, so they are unique,
+    sequential and human-readable on a printed tag:
+  </p>
+<pre><code>COW-000001    Cattle
+GOT-000001    Goat
+SHP-000001    Sheep
+CML-000001    Camel
+DNK-000001    Donkey
+
+MB-000800     Meat batch</code></pre>
+  <p>
+    Codes are issued behind the API boundary. A client that could choose its own animal ID
+    could impersonate an existing tag.
+  </p>
+</section>
+
+<!-- ============================== 8. FEATURES ============================== -->
+<section>
+  <h2>8. Implemented subsystems</h2>
+
+  <h3>8.1 Authentication</h3>
+  <p>
+    Phone number is the primary identifier — many users have no email address. Sign-up
+    collects the role, name, phone and language; login accepts either phone or email.
+    Kenyan numbers are normalised, so <code>0712345678</code>, <code>254712345678</code>
+    and <code>+254712345678</code> all resolve to the same account.
+  </p>
+  <div class="note">
+    <strong>No user enumeration.</strong> "No such account" and "wrong password" collapse
+    into one generic failure. Distinguishing them would turn the login screen into an
+    oracle for discovering which phone numbers are registered.
+  </div>
+
+  <h3>8.2 Notifications</h3>
+  <p>
+    A per-user inbox with unread badge, mark-read, mark-all-read, unread filtering and
+    tap-through to the animal a notification concerns. Six categories — trading, health,
+    security, movement, processing and account — each with its own icon and tone.
+  </p>
+  <p>
+    Rows store <em>translation keys and parameters</em>, never finished sentences, so the
+    same database row renders correctly in English or Kiswahili depending on who opens it.
+    Paging is cursor-based rather than offset-based: in an inbox, rows arrive while you are
+    reading, and offset paging is precisely how you then skip or repeat one.
+  </p>
+
+  <h3>8.3 Reports</h3>
+  <p>
+    Every role can export a PDF from its profile screen, built from the same data its
+    screens display. Each role gets a different document: herd inventory, trading activity,
+    inspection queue, processing floor and batches, or the county register.
+  </p>
+  <p>
+    Reports are rendered as HTML and converted by the platform's own PDF engine. All
+    interpolated text is escaped — a user's name is untrusted input going into markup — and
+    the document references no external assets, so it renders identically with no network.
+  </p>
+
+  <h3>8.4 Localisation</h3>
+  <p>
+    English and Kiswahili throughout, with the Kiswahili bundle typed against the English
+    one: adding a key without translating it is a compile error, not a silent fallback in
+    front of a Kiswahili-speaking user. Livestock vocabulary follows everyday coastal usage
+    rather than textbook forms.
+  </p>
+
+  <h3>8.5 Design system</h3>
+  <p>
+    A "Tana Savanna" token set — acacia green, Tana ochre, hide brown — defined once for
+    light and dark themes and consumed by name rather than by hex value. Status colours are
+    WCAG-checked; text variants of each hue exist because the raw colour fails contrast on
+    pale backgrounds. The interface is deliberately compact and data-dense: this audience
+    reads small screens outdoors, often in sunlight.
+  </p>
+</section>
+
+<!-- ============================== 9. TESTING ============================== -->
+<section>
+  <h2>9. Testing and quality</h2>
+
+  <table>
+    <thead><tr><th>Suite</th><th>Covers</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">schema-parity</td><td>TypeScript vocabulary matches the PostgreSQL enum types exactly</td></tr>
+      <tr><td class="mono">transaction-machine</td><td>Every transition, guard and authorised actor in the trade lifecycle</td></tr>
+      <tr><td class="mono">tab-layouts</td><td>Every role's navigator declares the tabs its role spec promises</td></tr>
+      <tr><td class="mono">demo-dataset</td><td>Dataset shape; fails if a status change silently empties a screen</td></tr>
+      <tr><td class="mono">report-builder</td><td>Document structure, escaping of untrusted text, formatting</td></tr>
+      <tr><td class="mono">report-content</td><td>Every role's report contains rows, not just headings</td></tr>
+      <tr><td class="mono">rls_profiles</td><td>Row Level Security on identity and role — attempts forbidden operations</td></tr>
+      <tr><td class="mono">rls_notifications</td><td>Inbox isolation, forged inserts, column tampering, deletes</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>137 automated tests</strong> in the application suite, plus the database
+  security suites run against the live project.</p>
+
+  <h3>9.1 Standards enforced</h3>
+  <ul>
+    <li>TypeScript <code>strict</code>, with no implicit <code>any</code></li>
+    <li>Lint and typecheck across every workspace</li>
+    <li>Validation schemas shared between client and server, so the rules cannot diverge</li>
+    <li>Tests that assert refusals, not only successes</li>
+  </ul>
+
+  <div class="note">
+    <strong>Verification principle.</strong> A typecheck and a passing test suite can both
+    succeed while the application is visibly broken on a device. Running the app on a real
+    device or emulator is treated as part of verification, not as an optional last step.
+  </div>
+</section>
+
+<!-- ============================== 10. BUILD ============================== -->
+<section>
+  <h2>10. Running and building</h2>
+
+  <h3>10.1 Requirements</h3>
+  <ul>
+    <li>Node 20.19.4 or later</li>
+    <li>Expo Go (SDK 57) for development on a physical device</li>
+    <li>Android Studio, for an emulator or a local native build</li>
+  </ul>
+
+  <h3>10.2 Development</h3>
+<pre><code>npm install
+npm run mobile          # start the Expo dev server, then scan the QR code</code></pre>
+
+  <table>
+    <thead><tr><th class="mono">Command</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">npm run mobile</td><td>Start the Expo development server</td></tr>
+      <tr><td class="mono">npm run mobile:android</td><td>Start and open on a connected Android device</td></tr>
+      <tr><td class="mono">npm run typecheck</td><td>Typecheck every workspace</td></tr>
+      <tr><td class="mono">npm run lint</td><td>Lint every workspace</td></tr>
+      <tr><td class="mono">npm run test</td><td>Run every test suite</td></tr>
+    </tbody>
+  </table>
+
+  <h3>10.3 Environment</h3>
+<pre><code>apps/mobile/.env        Client configuration — EXPO_PUBLIC_* only, publishable
+.env.server             Privileged secrets — never bundled, never committed</code></pre>
+  <p>
+    Both are excluded from version control. Templates are committed as
+    <code>.env.example</code> and <code>.env.server.example</code>.
+  </p>
+
+  <h3>10.4 Distribution</h3>
+  <p>
+    Android builds are produced by EAS Build under three profiles:
+  </p>
+  <table>
+    <thead><tr><th>Profile</th><th>Output</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">development</td><td>APK, dev client</td><td>Debugging on device</td></tr>
+      <tr><td class="mono">preview</td><td>APK</td><td>Internal distribution — installs directly from a link</td></tr>
+      <tr><td class="mono">production</td><td>AAB</td><td>Play Store submission</td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <strong>Configuration is declared in the build profile.</strong> The environment file
+    is not uploaded to the build servers, so the public configuration is declared in
+    <code>eas.json</code>. Without it a build would not fail — it would silently ship the
+    mock adapter, install cleanly, and reject real credentials against fake data.
+  </div>
+</section>
+
+<!-- ============================== 11. STATUS ============================== -->
+<section>
+  <h2>11. Delivery status</h2>
+
+  <p>Built in strict order, each phase demonstrable before the next begins.</p>
+
+  <table>
+    <thead><tr><th>Area</th><th>State</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Project foundation, design tokens, navigation</td><td class="status-done">Complete</td><td>Five role shells</td></tr>
+      <tr><td>Domain model and contracts</td><td class="status-done">Complete</td><td>35 enums, service interfaces, state machines</td></tr>
+      <tr><td>Authentication and sessions</td><td class="status-done">Complete</td><td>Live on Supabase</td></tr>
+      <tr><td>Profiles, roles, reference data</td><td class="status-done">Complete</td><td>Live on Supabase with RLS</td></tr>
+      <tr><td>Notifications</td><td class="status-done">Complete</td><td>Live on Supabase, in-app inbox</td></tr>
+      <tr><td>PDF reporting</td><td class="status-done">Complete</td><td>All five roles</td></tr>
+      <tr><td>QR scanning and animal registration</td><td class="status-part">Interface complete</td><td>Backed by the local dataset</td></tr>
+      <tr><td>Livestock register</td><td class="status-part">Interface complete</td><td>Awaiting backend migration</td></tr>
+      <tr><td>Marketplace, offers, trading</td><td class="status-part">Interface complete</td><td>Awaiting backend migration</td></tr>
+      <tr><td>Veterinary inspections</td><td class="status-part">Interface complete</td><td>Awaiting backend migration</td></tr>
+      <tr><td>Processing and meat batches</td><td class="status-part">Interface complete</td><td>Awaiting backend migration</td></tr>
+      <tr><td>Admin console (web)</td><td class="status-todo">Planned</td><td>Mobile admin shell exists</td></tr>
+      <tr><td>M-Pesa payments</td><td class="status-todo">Planned</td><td>Daraja API</td></tr>
+      <tr><td>SMS notifications</td><td class="status-todo">Planned</td><td>Africa's Talking</td></tr>
+      <tr><td>Push notifications</td><td class="status-part">Schema ready</td><td>Token table deployed</td></tr>
+      <tr><td>Offline queue and sync</td><td class="status-todo">Planned</td><td>expo-sqlite present</td></tr>
+      <tr><td>Public consumer trace page</td><td class="status-todo">Planned</td><td>Batch codes issued</td></tr>
+    </tbody>
+  </table>
+
+  <h3>11.1 How to read "interface complete"</h3>
+  <p>
+    These subsystems are fully built and usable: every screen, filter, form and state
+    transition works. They are served by a deterministic local dataset behind the same
+    <code>BuraApi</code> interface the Supabase adapter implements. Moving them to the
+    backend is a matter of writing the adapter and the migration — no screen changes.
+    Authentication and notifications have already made that journey, which demonstrates the
+    pattern end to end.
+  </p>
+</section>
+
+<!-- ============================== 12. DECISIONS ============================== -->
+<section>
+  <h2>12. Notable engineering decisions</h2>
+
+  <h3>Frontend before backend, behind one interface</h3>
+  <p>
+    The entire interface was built against a mock adapter implementing the same contract
+    the real backend would later implement. This made the product demonstrable early and
+    made the backend swap a configuration change rather than a rewrite.
+  </p>
+
+  <h3>The database is the security boundary</h3>
+  <p>
+    Interface-level checks are convenience. Every rule that matters is a Row Level Security
+    policy, a trigger, or a constraint. A patched client forcing its way into another role's
+    shell would still be refused on every request.
+  </p>
+
+  <h3>A deterministic demo dataset</h3>
+  <p>
+    The sample data is generated from a fixed seed and hand-curated to eight animals, each
+    chosen to populate a specific screen. Data that reshuffles itself makes a walkthrough
+    impossible to rehearse and a defect impossible to reproduce.
+  </p>
+
+  <h3>Translation keys in the database</h3>
+  <p>
+    Notifications store keys and parameters rather than rendered text, so language is a
+    property of the reader rather than of the row. This matters in a county where a
+    substantial share of users choose Kiswahili.
+  </p>
+
+  <h3>Two actions belong to no user</h3>
+  <p>
+    Payment confirmation and ownership transfer are reserved to the system actor in the
+    state machine. Modelling this at the domain level — not merely in the interface —
+    prevents a whole class of fraud from being expressible at all.
+  </p>
+
+  <h3>Fallbacks where the platform is unreliable</h3>
+  <p>
+    Platform behaviour differs between the development client and a standalone build.
+    Where a capability can be refused — file sharing being the clear example — the feature
+    attempts several routes and degrades to one that always works, rather than presenting
+    the user with an error they cannot act on.
+  </p>
+</section>
+
+<!-- ============================== 13. GLOSSARY ============================== -->
+<section>
+  <h2>13. Glossary</h2>
+  <table>
+    <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Animal identity</td><td>The permanent record created at registration and carried by the ear tag</td></tr>
+      <tr><td>Ear tag</td><td>Physical QR-coded tag attached to the animal, bearing its code</td></tr>
+      <tr><td>Verification (animal)</td><td>A veterinary officer certifying health; the gate to being listed for sale</td></tr>
+      <tr><td>Verification (account)</td><td>County approval of a user's identity or business licence</td></tr>
+      <tr><td>Movement permit</td><td>Authorisation to transport an animal between wards</td></tr>
+      <tr><td>Meat batch</td><td>Processed output linked back to the individual animal it came from</td></tr>
+      <tr><td>Traceability event</td><td>An entry appended to an animal's history: scan, inspection, sale, movement</td></tr>
+      <tr><td>Ward</td><td>Smallest administrative unit used for location; 14 in Tana River</td></tr>
+      <tr><td>RLS</td><td>Row Level Security — PostgreSQL per-row access rules</td></tr>
+      <tr><td>Adapter</td><td>An implementation of the API contract; either the local dataset or Supabase</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Document scope</h3>
+  <p>
+    This document describes the system as built. Items marked <em>planned</em> are
+    specified in the domain contracts but not yet implemented. Figures — table counts,
+    policy counts, test counts — reflect the codebase at the time of writing.
+  </p>
+</section>
+
+</body>
+</html>
