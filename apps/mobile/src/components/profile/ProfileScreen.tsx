@@ -249,11 +249,11 @@ export function ProfileScreen({ details = [], extraRows = [] }: ProfileScreenPro
               </Text>
             )}
 
-            {/* Sharing unavailable is not a failure: the file exists, so say
-                where it is rather than pretending nothing happened. */}
-            {report.result !== undefined && !report.result.shared && (
+            {/* A print fallback is a success, not a silent nothing: the user
+                chose "Save as PDF" and the file is in their Downloads. */}
+            {report.result !== undefined && report.result.printed && (
               <Text variant="caption" color="secondary">
-                Saved as {report.result.fileName}
+                Opened in the print dialog — choose “Save as PDF” to keep it.
               </Text>
             )}
 

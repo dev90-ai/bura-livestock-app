@@ -337,7 +337,18 @@ export function sectionsFor(profile: Profile): ReportSection[] {
 export interface ReportResult {
   readonly uri: string;
   readonly fileName: string;
+  /** True when the share sheet opened; false when we fell back to printing. */
   readonly shared: boolean;
+  /** True when the document reached the user by the system print dialog. */
+  readonly printed: boolean;
+  /** What was attempted, in order. Surfaced only when everything failed. */
+  readonly trail: readonly string[];
+}
+
+/** Trim a platform error down to something that fits on a phone screen. */
+function brief(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.replace(/\s+/g, ' ').slice(0, 120);
 }
 
 /**
@@ -358,56 +369,80 @@ export function useReportExport() {
         sections: sectionsFor(profile),
       });
 
-      const { uri } = await Print.printToFileAsync({ html, base64: false });
-
       /*
-       * Where the file sits matters as much as what is in it.
+       * Getting the document to the user is the hard half, not making it.
        *
-       * `printToFileAsync` writes into a Print/ subdirectory with a uuid for a
-       * name. Sharing straight from there fails on Android with "Not allowed to
-       * read file under given URL": Sharing hands the file to another app
-       * through a FileProvider, and the provider only exposes declared
-       * directories. The cache root is declared; that subdirectory is not.
+       * `Sharing.shareAsync` hands a file to another app through Android's
+       * FileProvider, which only exposes directories the host app declares.
+       * Under Expo Go the host is Expo Go, and its declarations do not cover
+       * everywhere a file can legitimately be written — which is why sharing
+       * can fail with "Not allowed to read file under given URL" even though
+       * the PDF exists and is perfectly readable by us.
        *
-       * So copy to the cache root, which fixes the permission and gives the
-       * file a name a person can read in one move.
+       * So: try the share sheet from the nicely named copy, then from wherever
+       * print originally put it, and if the provider refuses both, hand the
+       * document to the system print dialog instead. That route does not go
+       * through a FileProvider at all, and "Save as PDF" there puts the file in
+       * the user's own Downloads. One of the three always works.
        */
+      const trail: string[] = [];
+
+      const { uri } = await Print.printToFileAsync({ html, base64: false });
+      trail.push(`printed to ${uri}`);
+
       let target = uri;
-      if (cacheDirectory !== null) {
+      if (cacheDirectory != null) {
         try {
           const destination = `${cacheDirectory}${fileName}`;
-          // A second export in the same day would otherwise hit an existing file.
+          // A second export the same day would otherwise hit an existing file.
           await deleteAsync(destination, { idempotent: true });
           await copyAsync({ from: uri, to: destination });
           target = destination;
-        } catch {
+          trail.push('copied to cache root');
+        } catch (copyError) {
           target = uri;
+          trail.push(`copy failed: ${brief(copyError)}`);
         }
       }
+
+      const options = {
+        mimeType: 'application/pdf',
+        UTI: 'com.adobe.pdf',
+        dialogTitle: 'Share report',
+      };
 
       const canShare = Platform.OS !== 'web' && (await Sharing.isAvailableAsync());
+
       if (canShare) {
         try {
-          await Sharing.shareAsync(target, {
-            mimeType: 'application/pdf',
-            UTI: 'com.adobe.pdf',
-            dialogTitle: 'Share report',
-          });
-        } catch (shareError) {
-          // The copy is the more likely thing to be refused, so retry from the
-          // original location before giving up. An awkward filename is a far
-          // better outcome than no document.
-          if (target === uri) throw shareError;
-          await Sharing.shareAsync(uri, {
-            mimeType: 'application/pdf',
-            UTI: 'com.adobe.pdf',
-            dialogTitle: 'Share report',
-          });
-          target = uri;
+          await Sharing.shareAsync(target, options);
+          return { uri: target, fileName, shared: true, printed: false, trail };
+        } catch (first) {
+          trail.push(`share failed: ${brief(first)}`);
         }
+
+        if (target !== uri) {
+          try {
+            await Sharing.shareAsync(uri, options);
+            return { uri, fileName, shared: true, printed: false, trail };
+          } catch (second) {
+            trail.push(`share from original failed: ${brief(second)}`);
+          }
+        }
+      } else {
+        trail.push('sharing unavailable on this device');
       }
 
-      return { uri: target, fileName, shared: canShare };
+      // Last resort, and the one that does not depend on a FileProvider.
+      try {
+        await Print.printAsync({ html });
+        trail.push('opened the system print dialog');
+        return { uri: target, fileName, shared: false, printed: true, trail };
+      } catch (printError) {
+        trail.push(`print dialog failed: ${brief(printError)}`);
+      }
+
+      throw new Error(`Could not open the report.\n${trail.join('\n')}`);
     },
   });
 
