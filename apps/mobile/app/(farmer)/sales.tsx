@@ -5,6 +5,7 @@
  * the single most time-sensitive thing in a farmer's day here.
  */
 
+import { useDemoOwnerId } from '@/api/mock/identity';
 import { offersFor, salesOf } from '@/api/mock/records';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader } from '@/components/ui/ListKit';
@@ -32,7 +33,7 @@ export default function FarmerSales() {
   const profile = useProfile();
 
   const [tab, setTab] = useState<Tab>('OFFERS');
-  const ownerId = (profile?.id ?? '') as Uuid;
+  const ownerId = useDemoOwnerId();
 
   const offers = useMemo(() => offersFor(ownerId), [ownerId]);
   const sales = useMemo(() => salesOf(ownerId), [ownerId]);

@@ -7,6 +7,7 @@
  */
 
 import { animalsOf } from '@/api/mock/db';
+import { useDemoOwnerId } from '@/api/mock/identity';
 import { AnimalRow } from '@/components/livestock/AnimalRow';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader, SearchBar } from '@/components/ui/ListKit';
@@ -28,7 +29,9 @@ export default function FarmerLivestock() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');
 
-  const herd = useMemo(() => animalsOf((profile?.id ?? '') as Uuid), [profile?.id]);
+  const ownerId = useDemoOwnerId();
+
+  const herd = useMemo(() => animalsOf(ownerId), [ownerId]);
 
   const counts = useMemo(
     () => ({

@@ -7,7 +7,8 @@
  */
 
 import { ANIMAL_COLUMNS, animalRow, buildReport, formatAge, formatMoney } from '@/features/reports/buildReport';
-import { ALL_ANIMALS } from '@/api/mock/db';
+import { ALL_ANIMALS, animalsOf } from '@/api/mock/db';
+import { demoOwnerId } from '@/api/mock/identity';
 import {
   AccountStatus,
   Language,
@@ -112,6 +113,48 @@ describe('report document', () => {
     expect(html.trimEnd().endsWith('</html>')).toBe(true);
     // No external requests: a printed document must not depend on the network.
     expect(html).not.toMatch(/<(img|link|script)\b/);
+  });
+});
+
+/**
+ * The report must contain the user's actual records.
+ *
+ * This is the regression that shipped: auth moved to Supabase while the herd
+ * stayed keyed by fixture ids, so every owner-scoped lookup matched nothing and
+ * the document came out with headings and no rows. An empty herd is a legal
+ * state, so nothing threw — only reading the output catches it.
+ */
+describe('owner-scoped data reaches the document', () => {
+  const supabaseProfile: Profile = {
+    ...profileOf(UserRole.FARMER),
+    // A real Supabase account id, which matches no fixture.
+    id: '3f8c1e42-9b7a-4d2e-8f16-7c05a9e3b114' as Uuid,
+    phone: '+254712345678',
+  };
+
+  it('resolves a signed-in account to its demo records by phone', () => {
+    const resolved = demoOwnerId(supabaseProfile);
+    expect(resolved).not.toBe(supabaseProfile.id);
+    expect(animalsOf(resolved).length).toBeGreaterThan(0);
+  });
+
+  it('puts every animal the farmer owns into the report', () => {
+    const ownerId = demoOwnerId(supabaseProfile);
+    const herd = animalsOf(ownerId);
+    expect(herd.length).toBeGreaterThan(0);
+
+    const { html } = buildReport({
+      profile: supabaseProfile,
+      sections: [{ heading: 'Livestock', columns: [...ANIMAL_COLUMNS], rows: herd.map(animalRow) }],
+    });
+
+    for (const animal of herd) expect(html).toContain(animal.code);
+    expect(html).toContain('<table>');
+  });
+
+  it('falls back to the account id when there is no demo counterpart', () => {
+    const stranger: Profile = { ...supabaseProfile, phone: '+254700000000' };
+    expect(demoOwnerId(stranger)).toBe(stranger.id);
   });
 });
 

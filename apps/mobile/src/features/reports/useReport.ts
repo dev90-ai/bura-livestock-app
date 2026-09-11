@@ -39,19 +39,21 @@ import {
   offersFor,
   salesOf,
 } from '@/api/mock/records';
+import { demoOwnerId } from '@/api/mock/identity';
 import { useProfile } from '@/stores/session';
-import { UserRole, type Profile, type Uuid } from '@bura/core';
+import { UserRole, type Profile } from '@bura/core';
 import { useMutation } from '@tanstack/react-query';
 // The legacy entry point: the modern File API is still settling in SDK 57, and
-// a one-line rename is not worth tracking it.
-import { moveAsync } from 'expo-file-system/legacy';
+// copying one file is not worth tracking it.
+import { cacheDirectory, copyAsync, deleteAsync } from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { useCallback } from 'react';
 import { Platform } from 'react-native';
 
 function farmerSections(profile: Profile): ReportSection[] {
-  const ownerId = profile.id as Uuid;
+  // The seeded herd is keyed by fixture id, not the Supabase account id.
+  const ownerId = demoOwnerId(profile);
   const herd = animalsOf(ownerId);
   const stats = farmerStats(ownerId);
   const offers = offersFor(ownerId);
@@ -118,7 +120,7 @@ function traderSections(profile: Profile): ReportSection[] {
     {
       heading: 'Animals owned',
       columns: [...ANIMAL_COLUMNS],
-      rows: animalsOf(profile.id as Uuid).map(animalRow),
+      rows: animalsOf(demoOwnerId(profile)).map(animalRow),
       emptyNote: 'No animals currently held.',
     },
     {
@@ -308,7 +310,14 @@ function adminSections(): ReportSection[] {
   ];
 }
 
-function sectionsFor(profile: Profile): ReportSection[] {
+/**
+ * The sections a given role's report contains.
+ *
+ * Exported so tests can assert the document has rows in it. That is not
+ * academic: the first version produced headings with nothing underneath,
+ * because the herd lookup was keyed by an id that no longer matched.
+ */
+export function sectionsFor(profile: Profile): ReportSection[] {
   switch (profile.role) {
     case UserRole.FARMER:
       return farmerSections(profile);
@@ -351,29 +360,51 @@ export function useReportExport() {
 
       const { uri } = await Print.printToFileAsync({ html, base64: false });
 
-      // printToFileAsync names the file with a random uuid. Sharing that would
-      // land "a1b2c3-4d5e.pdf" in a supervisor's inbox, so rename it first.
+      /*
+       * Where the file sits matters as much as what is in it.
+       *
+       * `printToFileAsync` writes into a Print/ subdirectory with a uuid for a
+       * name. Sharing straight from there fails on Android with "Not allowed to
+       * read file under given URL": Sharing hands the file to another app
+       * through a FileProvider, and the provider only exposes declared
+       * directories. The cache root is declared; that subdirectory is not.
+       *
+       * So copy to the cache root, which fixes the permission and gives the
+       * file a name a person can read in one move.
+       */
       let target = uri;
-      try {
-        const directory = uri.slice(0, uri.lastIndexOf('/') + 1);
-        const renamed = `${directory}${fileName}`;
-        if (renamed !== uri) {
-          await moveAsync({ from: uri, to: renamed });
-          target = renamed;
+      if (cacheDirectory !== null) {
+        try {
+          const destination = `${cacheDirectory}${fileName}`;
+          // A second export in the same day would otherwise hit an existing file.
+          await deleteAsync(destination, { idempotent: true });
+          await copyAsync({ from: uri, to: destination });
+          target = destination;
+        } catch {
+          target = uri;
         }
-      } catch {
-        // Renaming is cosmetic. A working share of an ugly filename beats a
-        // failed export, so fall back to whatever printToFileAsync produced.
-        target = uri;
       }
 
       const canShare = Platform.OS !== 'web' && (await Sharing.isAvailableAsync());
       if (canShare) {
-        await Sharing.shareAsync(target, {
-          mimeType: 'application/pdf',
-          UTI: 'com.adobe.pdf',
-          dialogTitle: 'Share report',
-        });
+        try {
+          await Sharing.shareAsync(target, {
+            mimeType: 'application/pdf',
+            UTI: 'com.adobe.pdf',
+            dialogTitle: 'Share report',
+          });
+        } catch (shareError) {
+          // The copy is the more likely thing to be refused, so retry from the
+          // original location before giving up. An awkward filename is a far
+          // better outcome than no document.
+          if (target === uri) throw shareError;
+          await Sharing.shareAsync(uri, {
+            mimeType: 'application/pdf',
+            UTI: 'com.adobe.pdf',
+            dialogTitle: 'Share report',
+          });
+          target = uri;
+        }
       }
 
       return { uri: target, fileName, shared: canShare };

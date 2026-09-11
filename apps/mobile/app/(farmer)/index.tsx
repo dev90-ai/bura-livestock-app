@@ -7,6 +7,7 @@
  */
 
 import { farmerActivity, farmerStats } from '@/api/mock/db';
+import { useDemoOwnerId } from '@/api/mock/identity';
 import { ActivityFeed, QuickActions, SectionHeader } from '@/components/dashboard/Section';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { useUnreadCount } from '@/features/notifications/useNotifications';
@@ -27,7 +28,7 @@ export default function FarmerHome() {
   const { t } = useTranslation();
   const { data: unreadCount = 0 } = useUnreadCount();
 
-  const ownerId = (profile?.id ?? '') as Uuid;
+  const ownerId = useDemoOwnerId();
   const stats = useMemo(() => farmerStats(ownerId), [ownerId]);
   const activity = useMemo(() => farmerActivity(ownerId), [ownerId]);
 
