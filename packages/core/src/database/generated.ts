@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -215,6 +215,96 @@ export type Database = {
           },
         ]
       }
+      notification_preferences: {
+        Row: {
+          category: Database["public"]["Enums"]["notification_category"]
+          channels: Database["public"]["Enums"]["notification_channel"][]
+          profile_id: string
+          updated_at: string
+        }
+        Insert: {
+          category: Database["public"]["Enums"]["notification_category"]
+          channels?: Database["public"]["Enums"]["notification_channel"][]
+          profile_id: string
+          updated_at?: string
+        }
+        Update: {
+          category?: Database["public"]["Enums"]["notification_category"]
+          channels?: Database["public"]["Enums"]["notification_channel"][]
+          profile_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_preferences_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_preferences_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body_key: string
+          category: Database["public"]["Enums"]["notification_category"]
+          created_at: string
+          deep_link: string | null
+          id: string
+          notification_type: Database["public"]["Enums"]["notification_type"]
+          params: Json
+          profile_id: string
+          read_at: string | null
+          title_key: string
+        }
+        Insert: {
+          body_key: string
+          category: Database["public"]["Enums"]["notification_category"]
+          created_at?: string
+          deep_link?: string | null
+          id?: string
+          notification_type: Database["public"]["Enums"]["notification_type"]
+          params?: Json
+          profile_id: string
+          read_at?: string | null
+          title_key: string
+        }
+        Update: {
+          body_key?: string
+          category?: Database["public"]["Enums"]["notification_category"]
+          created_at?: string
+          deep_link?: string | null
+          id?: string
+          notification_type?: Database["public"]["Enums"]["notification_type"]
+          params?: Json
+          profile_id?: string
+          read_at?: string | null
+          title_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           account_status: Database["public"]["Enums"]["account_status"]
@@ -276,6 +366,48 @@ export type Database = {
             columns: ["location_id"]
             isOneToOne: false
             referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      push_tokens: {
+        Row: {
+          created_at: string
+          id: string
+          last_seen_at: string
+          platform: string
+          profile_id: string
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          last_seen_at?: string
+          platform: string
+          profile_id: string
+          token: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_seen_at?: string
+          platform?: string
+          profile_id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_tokens_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_tokens_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -518,9 +650,11 @@ export type Database = {
           ward: string
         }[]
       }
+      mark_all_notifications_read: { Args: never; Returns: number }
       masked_name: { Args: { full_name: string }; Returns: string }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      unread_notification_count: { Args: never; Returns: number }
     }
     Enums: {
       account_status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED"

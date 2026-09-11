@@ -8,6 +8,7 @@
 
 import { MARKET_ANIMALS, traderStats } from '@/api/mock/db';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
+import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { QuickActions, SectionHeader } from '@/components/dashboard/Section';
 import { AnimalRow } from '@/components/livestock/AnimalRow';
 import { StatCard } from '@/components/ui/StatCard';
@@ -25,6 +26,7 @@ export default function TraderHome() {
   const router = useRouter();
   const profile = useProfile();
   const { t } = useTranslation();
+  const { data: unreadCount = 0 } = useUnreadCount();
 
   const stats = useMemo(() => traderStats(), []);
   const newest = useMemo(() => MARKET_ANIMALS.slice(0, 5), []);
@@ -38,7 +40,8 @@ export default function TraderHome() {
         roleLabel={t('role.trader.title')}
         subtitle={`${stats.availableAnimals} animals available now`}
         accent={RoleAccent.ACCENT}
-        unreadCount={stats.activeOffers}
+        unreadCount={unreadCount}
+        onPressNotifications={() => router.push('/notifications')}
         onPressProfile={() => router.push('/(trader)/profile')}
       />
 

@@ -8,6 +8,7 @@
 
 import { adminStats } from '@/api/mock/db';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
+import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { ActivityFeed, SectionHeader } from '@/components/dashboard/Section';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
@@ -26,6 +27,7 @@ export default function AdminDashboard() {
   const router = useRouter();
   const profile = useProfile();
   const { t } = useTranslation();
+  const { data: unreadCount = 0 } = useUnreadCount();
 
   const stats = useMemo(() => adminStats(), []);
 
@@ -45,7 +47,8 @@ export default function AdminDashboard() {
         roleLabel={t('role.admin.title')}
         subtitle="Tana River County"
         accent={RoleAccent.DEEP}
-        unreadCount={stats.flagged}
+        unreadCount={unreadCount}
+        onPressNotifications={() => router.push('/notifications')}
         onPressProfile={() => router.push('/(admin)/more')}
       />
 

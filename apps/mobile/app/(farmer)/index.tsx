@@ -9,6 +9,7 @@
 import { farmerActivity, farmerStats } from '@/api/mock/db';
 import { ActivityFeed, QuickActions, SectionHeader } from '@/components/dashboard/Section';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
+import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
 import { useProfile } from '@/stores/session';
@@ -24,6 +25,7 @@ export default function FarmerHome() {
   const router = useRouter();
   const profile = useProfile();
   const { t } = useTranslation();
+  const { data: unreadCount = 0 } = useUnreadCount();
 
   const ownerId = (profile?.id ?? '') as Uuid;
   const stats = useMemo(() => farmerStats(ownerId), [ownerId]);
@@ -36,7 +38,8 @@ export default function FarmerHome() {
         roleLabel={t('role.farmer.title')}
         subtitle={`${profile?.locationPath?.ward ?? ''} ward · ${stats.total} animals`}
         accent={RoleAccent.PRIMARY}
-        unreadCount={stats.pendingOffers + stats.pendingVetChecks}
+        unreadCount={unreadCount}
+        onPressNotifications={() => router.push('/notifications')}
         onPressProfile={() => router.push('/(farmer)/profile')}
       />
 

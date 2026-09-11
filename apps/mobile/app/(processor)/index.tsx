@@ -7,6 +7,7 @@
 
 import { processorStats } from '@/api/mock/db';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
+import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { ActivityFeed, QuickActions, SectionHeader } from '@/components/dashboard/Section';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
@@ -33,6 +34,7 @@ export default function ProcessorHome() {
   const router = useRouter();
   const profile = useProfile();
   const { t } = useTranslation();
+  const { data: unreadCount = 0 } = useUnreadCount();
 
   const stats = useMemo(() => processorStats(), []);
 
@@ -43,7 +45,8 @@ export default function ProcessorHome() {
         roleLabel={t('role.processor.title')}
         subtitle="Bura Modern Abattoir"
         accent={RoleAccent.EARTH}
-        unreadCount={stats.pendingInspections}
+        unreadCount={unreadCount}
+        onPressNotifications={() => router.push('/notifications')}
         onPressProfile={() => router.push('/(processor)/profile')}
       />
 

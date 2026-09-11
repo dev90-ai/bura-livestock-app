@@ -8,6 +8,7 @@
 
 import { vetStats } from '@/api/mock/db';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
+import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { ActivityFeed, QuickActions, SectionHeader } from '@/components/dashboard/Section';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
@@ -24,6 +25,7 @@ export default function VetHome() {
   const router = useRouter();
   const profile = useProfile();
   const { t } = useTranslation();
+  const { data: unreadCount = 0 } = useUnreadCount();
 
   const stats = useMemo(() => vetStats(), []);
 
@@ -34,7 +36,8 @@ export default function VetHome() {
         roleLabel={t('role.vet.title')}
         subtitle={`${stats.pendingInspections} inspections pending`}
         accent={RoleAccent.INFO}
-        unreadCount={stats.healthAlerts}
+        unreadCount={unreadCount}
+        onPressNotifications={() => router.push('/notifications')}
         onPressProfile={() => router.push('/(vet)/profile')}
       />
 

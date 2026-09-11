@@ -11,9 +11,12 @@
  */
 
 import { MockAuthApi } from './mock/MockAuthApi';
+import { MockNotificationApi } from './mock/MockNotificationApi';
 import { SupabaseAuthApi } from './supabase/SupabaseAuthApi';
+import { SupabaseNotificationApi } from './supabase/SupabaseNotificationApi';
 import { ApiAdapterKind, env } from '@/config/env';
-import type { AuthApi } from '@bura/core';
+import { useSessionStore } from '@/stores/session';
+import type { AuthApi, NotificationApi, Uuid } from '@bura/core';
 
 export type AdapterKind = ApiAdapterKind;
 
@@ -24,14 +27,32 @@ export function activeAdapter(): ApiAdapterKind {
 /** The slice of `BuraApi` that exists today. Grows one service per phase. */
 export interface ImplementedApi {
   readonly auth: AuthApi;
+  readonly notifications: NotificationApi;
+}
+
+/**
+ * Who is signed in, read lazily.
+ *
+ * Only the mock needs this — it has no session of its own, so it cannot tell
+ * whose inbox to serve. Against Supabase the answer comes from the access
+ * token and RLS, which is why `SupabaseNotificationApi` takes no viewer.
+ */
+function currentViewerId(): Uuid | null {
+  return useSessionStore.getState().profile?.id ?? null;
 }
 
 function createClient(): ImplementedApi {
   switch (env.apiAdapter) {
     case ApiAdapterKind.SUPABASE:
-      return { auth: new SupabaseAuthApi() };
+      return {
+        auth: new SupabaseAuthApi(),
+        notifications: new SupabaseNotificationApi(),
+      };
     case ApiAdapterKind.MOCK:
-      return { auth: new MockAuthApi() };
+      return {
+        auth: new MockAuthApi(),
+        notifications: new MockNotificationApi(currentViewerId),
+      };
   }
 }
 

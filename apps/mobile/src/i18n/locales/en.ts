@@ -232,6 +232,128 @@ export const en = {
     },
   },
 
+  notifications: {
+    title: 'Notifications',
+    subtitleNone: 'You are all caught up',
+    subtitleUnread_one: '{{count}} unread message',
+    subtitleUnread_other: '{{count}} unread messages',
+    markAllRead: 'Mark all read',
+    emptyTitle: 'Nothing here yet',
+    emptyBody:
+      'Offers, veterinary results and payment updates will appear here as they happen.',
+    filterAll: 'All',
+    filterUnread: 'Unread',
+    today: 'Today',
+    yesterday: 'Yesterday',
+    earlier: 'Earlier',
+    justNow: 'Just now',
+    minutesAgo: '{{count}}m ago',
+    hoursAgo: '{{count}}h ago',
+    daysAgo: '{{count}}d ago',
+  },
+
+  /**
+   * One entry per notification type.
+   *
+   * The database stores these keys and the interpolation values, never the
+   * finished sentence — so the same row renders in English or Kiswahili
+   * depending on who opens it.
+   */
+  notification: {
+    ANIMAL_VERIFIED: {
+      title: 'Animal verified',
+      body: '{{code}} passed inspection by {{actor}}. It can now be listed.',
+    },
+    ANIMAL_VERIFICATION_REJECTED: {
+      title: 'Verification not passed',
+      body: '{{code}} was not cleared. Reason: {{reason}}.',
+    },
+    OFFER_RECEIVED: {
+      title: 'New offer',
+      body: '{{buyer}} offered KSh {{amount}} for {{code}}.',
+    },
+    OFFER_COUNTERED: {
+      title: 'Offer countered',
+      body: '{{actor}} countered with KSh {{amount}} for {{code}}.',
+    },
+    OFFER_ACCEPTED: {
+      title: 'Offer accepted',
+      body: 'Your offer of KSh {{amount}} for {{code}} was accepted.',
+    },
+    OFFER_REJECTED: {
+      title: 'Offer declined',
+      body: 'Your offer for {{code}} was declined.',
+    },
+    PAYMENT_RECEIVED: {
+      title: 'Payment received',
+      body: 'KSh {{amount}} received for {{code}}.',
+    },
+    PAYMENT_CONFIRMED: {
+      title: 'Payment confirmed',
+      body: 'Your payment of KSh {{amount}} for {{code}} has cleared.',
+    },
+    OWNERSHIP_TRANSFERRED: {
+      title: 'Ownership transferred',
+      body: '{{code}} is now registered to {{actor}}.',
+    },
+    VACCINATION_DUE: {
+      title: 'Vaccination due',
+      body: '{{code}} is due for {{vaccine}} in {{days}} days.',
+    },
+    PERMIT_APPROVED: {
+      title: 'Movement permit approved',
+      body: '{{code}} is cleared to move from {{from}} to {{to}}.',
+    },
+    PERMIT_EXPIRING: {
+      title: 'Permit expiring',
+      body: 'The permit for {{code}} expires in {{days}} days.',
+    },
+    ANIMAL_SCANNED: {
+      title: 'Your animal was scanned',
+      body: '{{code}} was scanned at {{place}}.',
+    },
+    ANIMAL_FLAGGED: {
+      title: 'Animal flagged',
+      body: '{{code}} has been flagged: {{reason}}.',
+    },
+    PROCESSING_UPDATE: {
+      title: 'Processing update',
+      body: '{{code}} is now {{stage}} at {{facility}}.',
+    },
+    SAVED_SEARCH_MATCH: {
+      title: 'New match for your search',
+      body: '{{code}} — {{breed}} in {{ward}} at KSh {{amount}}.',
+    },
+    ACCOUNT_VERIFICATION_RESULT: {
+      title: 'Account review',
+      body: '{{name}} is waiting for county verification.',
+    },
+    READY_FOR_COLLECTION: {
+      title: 'Ready for collection',
+      body: '{{code}} is ready for collection at {{facility}}.',
+    },
+    OUTBREAK_ALERT: {
+      title: 'Disease alert',
+      body: '{{disease}} reported in {{ward}}. Inspect animals before movement.',
+    },
+    DISPUTE_RAISED: {
+      title: 'Dispute raised',
+      body: '{{actor}} raised a dispute over {{code}}.',
+    },
+    DISPUTE_RESOLVED: {
+      title: 'Dispute resolved',
+      body: 'The dispute over {{code}} has been closed.',
+    },
+    MESSAGE_RECEIVED: {
+      title: 'New message',
+      body: '{{actor}} sent you a message about {{code}}.',
+    },
+    SYSTEM_ANNOUNCEMENT: {
+      title: 'County notice',
+      body: '{{note}}',
+    },
+  },
+
   error: {
     UNKNOWN: {
       title: 'Something went wrong',

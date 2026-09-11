@@ -239,6 +239,120 @@ export const sw: TranslationSchema = {
     },
   },
 
+  notifications: {
+    title: 'Arifa',
+    subtitleNone: 'Umesoma arifa zote',
+    subtitleUnread_one: 'Ujumbe {{count}} ambao haujasomwa',
+    subtitleUnread_other: 'Ujumbe {{count}} ambao haujasomwa',
+    markAllRead: 'Weka zote kuwa zimesomwa',
+    emptyTitle: 'Hakuna kitu bado',
+    emptyBody: 'Ofa, majibu ya daktari na taarifa za malipo zitaonekana hapa zikitokea.',
+    filterAll: 'Zote',
+    filterUnread: 'Hazijasomwa',
+    today: 'Leo',
+    yesterday: 'Jana',
+    earlier: 'Zamani',
+    justNow: 'Sasa hivi',
+    minutesAgo: 'Dakika {{count}} zilizopita',
+    hoursAgo: 'Saa {{count}} zilizopita',
+    daysAgo: 'Siku {{count}} zilizopita',
+  },
+
+  notification: {
+    ANIMAL_VERIFIED: {
+      title: 'Mnyama amethibitishwa',
+      body: '{{code}} amepita ukaguzi wa {{actor}}. Sasa anaweza kuwekwa sokoni.',
+    },
+    ANIMAL_VERIFICATION_REJECTED: {
+      title: 'Hakuthibitishwa',
+      body: '{{code}} hakuruhusiwa. Sababu: {{reason}}.',
+    },
+    OFFER_RECEIVED: {
+      title: 'Ofa mpya',
+      body: '{{buyer}} ametoa KSh {{amount}} kwa {{code}}.',
+    },
+    OFFER_COUNTERED: {
+      title: 'Ofa imepingwa',
+      body: '{{actor}} amerudisha KSh {{amount}} kwa {{code}}.',
+    },
+    OFFER_ACCEPTED: {
+      title: 'Ofa imekubaliwa',
+      body: 'Ofa yako ya KSh {{amount}} kwa {{code}} imekubaliwa.',
+    },
+    OFFER_REJECTED: {
+      title: 'Ofa imekataliwa',
+      body: 'Ofa yako kwa {{code}} imekataliwa.',
+    },
+    PAYMENT_RECEIVED: {
+      title: 'Malipo yamepokelewa',
+      body: 'KSh {{amount}} yamepokelewa kwa {{code}}.',
+    },
+    PAYMENT_CONFIRMED: {
+      title: 'Malipo yamethibitishwa',
+      body: 'Malipo yako ya KSh {{amount}} kwa {{code}} yamekamilika.',
+    },
+    OWNERSHIP_TRANSFERRED: {
+      title: 'Umiliki umehamishwa',
+      body: '{{code}} sasa amesajiliwa kwa {{actor}}.',
+    },
+    VACCINATION_DUE: {
+      title: 'Chanjo inahitajika',
+      body: '{{code}} anahitaji {{vaccine}} baada ya siku {{days}}.',
+    },
+    PERMIT_APPROVED: {
+      title: 'Kibali cha usafirishaji kimeidhinishwa',
+      body: '{{code}} ameruhusiwa kusafiri kutoka {{from}} hadi {{to}}.',
+    },
+    PERMIT_EXPIRING: {
+      title: 'Kibali kinakaribia kuisha',
+      body: 'Kibali cha {{code}} kitaisha baada ya siku {{days}}.',
+    },
+    ANIMAL_SCANNED: {
+      title: 'Mnyama wako amechanganuliwa',
+      body: '{{code}} amechanganuliwa {{place}}.',
+    },
+    ANIMAL_FLAGGED: {
+      title: 'Mnyama amewekewa alama',
+      body: '{{code}} amewekewa alama: {{reason}}.',
+    },
+    PROCESSING_UPDATE: {
+      title: 'Taarifa ya uchinjaji',
+      body: '{{code}} sasa yuko {{stage}} katika {{facility}}.',
+    },
+    SAVED_SEARCH_MATCH: {
+      title: 'Matokeo mapya ya utafutaji wako',
+      body: '{{code}} — {{breed}} katika {{ward}} kwa KSh {{amount}}.',
+    },
+    ACCOUNT_VERIFICATION_RESULT: {
+      title: 'Ukaguzi wa akaunti',
+      body: '{{name}} anasubiri uthibitisho wa kaunti.',
+    },
+    READY_FOR_COLLECTION: {
+      title: 'Tayari kuchukuliwa',
+      body: '{{code}} yuko tayari kuchukuliwa katika {{facility}}.',
+    },
+    OUTBREAK_ALERT: {
+      title: 'Tahadhari ya ugonjwa',
+      body: '{{disease}} imeripotiwa {{ward}}. Kagua mifugo kabla ya kusafirisha.',
+    },
+    DISPUTE_RAISED: {
+      title: 'Mgogoro umewasilishwa',
+      body: '{{actor}} amewasilisha mgogoro kuhusu {{code}}.',
+    },
+    DISPUTE_RESOLVED: {
+      title: 'Mgogoro umetatuliwa',
+      body: 'Mgogoro kuhusu {{code}} umefungwa.',
+    },
+    MESSAGE_RECEIVED: {
+      title: 'Ujumbe mpya',
+      body: '{{actor}} amekutumia ujumbe kuhusu {{code}}.',
+    },
+    SYSTEM_ANNOUNCEMENT: {
+      title: 'Tangazo la kaunti',
+      body: '{{note}}',
+    },
+  },
+
   error: {
     UNKNOWN: {
       title: 'Kuna hitilafu imetokea',
