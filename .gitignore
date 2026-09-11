@@ -27,3 +27,7 @@ ios/
 .vercel/
 .next/
 coverage/
+
+# Locally downloaded build artefacts.
+*.apk
+*.aab

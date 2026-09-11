@@ -17,12 +17,14 @@ import { ScreenHeader } from '@/components/ui/ListKit';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
 import { useLogout } from '@/features/auth/useAuth';
+import { useReportExport } from '@/features/reports/useReport';
 import { setLanguage } from '@/i18n';
 import { useProfile } from '@/stores/session';
 import { useTheme, useThemePreference, useThemedStyles } from '@/theme/ThemeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import {
   Language,
+  UserRole,
   VERIFICATION_STATUS_PRESENTATION,
   roleSpec,
   type Theme,
@@ -56,6 +58,7 @@ export function ProfileScreen({ details = [], extraRows = [] }: ProfileScreenPro
   const insets = useSafeAreaInsets();
   const profile = useProfile();
   const logout = useLogout();
+  const report = useReportExport();
   const { preference, setPreference } = useThemePreference();
   const { t, i18n } = useTranslation();
 
@@ -66,6 +69,18 @@ export function ProfileScreen({ details = [], extraRows = [] }: ProfileScreenPro
   const spec = roleSpec(profile.role);
   const accent = accentColor(spec.accent, theme.colors);
   const tint = accentTint(spec.accent, theme.colors);
+
+  /** Each role exports a different document, so name the one they will get. */
+  const reportLabel =
+    profile.role === UserRole.FARMER
+      ? 'Herd report'
+      : profile.role === UserRole.TRADER
+        ? 'Trading report'
+        : profile.role === UserRole.VET_OFFICER
+          ? 'Veterinary report'
+          : profile.role === UserRole.PROCESSOR
+            ? 'Processing report'
+            : 'County livestock report';
 
   const initials = profile.fullName
     .split(' ')
@@ -211,6 +226,44 @@ export function ProfileScreen({ details = [], extraRows = [] }: ProfileScreenPro
                 </Pressable>
               );
             })}
+          </View>
+        </Section>
+
+        <Section title="Reports">
+          <View style={styles.reportBlock}>
+            <View style={styles.reportHeader}>
+              <View style={[styles.linkIcon, { backgroundColor: tint }]}>
+                <Ionicons name="document-text-outline" size={15} color={accent} />
+              </View>
+              <View style={styles.linkText}>
+                <Text variant="bodyMedium">{reportLabel}</Text>
+                <Text variant="caption" color="muted">
+                  A PDF of your records as they stand right now
+                </Text>
+              </View>
+            </View>
+
+            {report.error !== null && (
+              <Text variant="caption" color="danger">
+                {report.error.message}
+              </Text>
+            )}
+
+            {/* Sharing unavailable is not a failure: the file exists, so say
+                where it is rather than pretending nothing happened. */}
+            {report.result !== undefined && !report.result.shared && (
+              <Text variant="caption" color="secondary">
+                Saved as {report.result.fileName}
+              </Text>
+            )}
+
+            <Button
+              label={report.isExporting ? 'Preparing…' : 'Download PDF'}
+              variant="secondary"
+              icon="download-outline"
+              onPress={report.exportReport}
+              loading={report.isExporting}
+            />
           </View>
         </Section>
 
@@ -408,6 +461,15 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
     },
     linkText: { flex: 1, gap: 1 },
+    reportBlock: {
+      padding: theme.spacing.md,
+      gap: theme.spacing.sm,
+    },
+    reportHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+    },
     signOut: { marginTop: theme.spacing.xxl },
     version: { marginTop: theme.spacing.lg },
     scrim: {
