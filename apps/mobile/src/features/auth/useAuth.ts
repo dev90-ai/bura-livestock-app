@@ -12,6 +12,7 @@ import { useSessionStore } from '@/stores/session';
 import { useMutation } from '@tanstack/react-query';
 import type {
   LoginRequest,
+  Profile,
   Session,
   SignUpRequest,
   SignUpResult,
@@ -72,6 +73,29 @@ export function useResendOtp() {
  * the password they just chose confirms it is the one they meant, and means a
  * reset code alone never produces a usable session.
  */
+/**
+ * Confirm an email address with the code sent to it.
+ *
+ * Updates the session profile on success, so the prompt asking the user to
+ * confirm disappears the moment they have.
+ */
+export function useConfirmEmail() {
+  const updateProfile = useSessionStore((s) => s.updateProfile);
+
+  return useMutation<Profile, unknown, { email: string; code: string }>({
+    mutationFn: ({ email, code }) => api.auth.confirmEmail(email, code),
+    onSuccess: (profile) => {
+      updateProfile(profile);
+    },
+  });
+}
+
+export function useResendEmailConfirmation() {
+  return useMutation({
+    mutationFn: (email: string) => api.auth.resendEmailConfirmation(email),
+  });
+}
+
 export function useConfirmPasswordReset() {
   return useMutation<
     void,

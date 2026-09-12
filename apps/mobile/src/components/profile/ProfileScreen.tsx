@@ -29,6 +29,7 @@ import {
   roleSpec,
   type Theme,
 } from '@bura/core';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -57,6 +58,7 @@ export function ProfileScreen({ details = [], extraRows = [] }: ProfileScreenPro
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const profile = useProfile();
+  const router = useRouter();
   const logout = useLogout();
   const report = useReportExport();
   const { preference, setPreference } = useThemePreference();
@@ -228,6 +230,41 @@ export function ProfileScreen({ details = [], extraRows = [] }: ProfileScreenPro
             })}
           </View>
         </Section>
+
+        {/* An address the user gave but has not proved is theirs. Password
+            reset finds accounts by the confirmed address, so without this step
+            a forgotten password has no way back — and reset fails silently,
+            because it reports success for addresses it does not know. Worth
+            asking about until it is done. */}
+        {profile.email !== null && profile.emailVerifiedAt === null && (
+          <Section title="Email">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({
+                  pathname: '/confirm-email',
+                  params: { email: profile.email ?? '' },
+                })
+              }
+              style={styles.confirmRow}
+            >
+              <View style={[styles.linkIcon, { backgroundColor: theme.colors.warningTint }]}>
+                <Ionicons name="mail-unread-outline" size={15} color={theme.colors.warningText} />
+              </View>
+              <View style={styles.linkText}>
+                <Text variant="bodyMedium">Confirm your email</Text>
+                <Text variant="caption" color="muted">
+                  Needed before we can send you a password reset code
+                </Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={16}
+                color={theme.colors.textMuted}
+              />
+            </Pressable>
+          </Section>
+        )}
 
         <Section title="Reports">
           <View style={styles.reportBlock}>
@@ -461,6 +498,12 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
     },
     linkText: { flex: 1, gap: 1 },
+    confirmRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+      padding: theme.spacing.md,
+    },
     reportBlock: {
       padding: theme.spacing.md,
       gap: theme.spacing.sm,

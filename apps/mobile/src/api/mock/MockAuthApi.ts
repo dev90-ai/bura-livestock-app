@@ -394,6 +394,36 @@ export class MockAuthApi implements AuthApi {
     this.challenges.delete(challengeId);
   }
 
+  /**
+   * Confirm an email address.
+   *
+   * The mock accepts the fixed OTP and marks the address confirmed, so the
+   * screen can be walked through without a mail server. The real adapter
+   * verifies a token that only the inbox's owner could have.
+   */
+  async confirmEmail(email: string, code: string): Promise<Profile> {
+    await delay(400);
+    if (code !== MOCK_OTP) {
+      throw new ApiError(ApiErrorCode.OTP_INVALID, 'That code is not correct');
+    }
+
+    const raw = await AsyncStorage.getItem(SESSION_KEY);
+    if (raw === null) throw new ApiError(ApiErrorCode.NOT_AUTHENTICATED, 'No session');
+
+    const profile = JSON.parse(raw) as Profile;
+    const updated: Profile = {
+      ...profile,
+      email: email.trim().toLowerCase(),
+      emailVerifiedAt: new Date().toISOString(),
+    };
+    await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(updated));
+    return updated;
+  }
+
+  async resendEmailConfirmation(): Promise<void> {
+    await delay(300);
+  }
+
   async reauthenticate(password: string): Promise<void> {
     await delay(400);
     const raw = await AsyncStorage.getItem(SESSION_KEY);

@@ -369,6 +369,50 @@ export class SupabaseAuthApi implements AuthApi {
     await supabase.auth.signOut().catch(() => undefined);
   }
 
+  /**
+   * Confirm an email address with the code sent to it.
+   *
+   * Verifying an `email_change` token is what promotes the address from
+   * `new_email` to `email`, and `auth.users.email` is what password reset looks
+   * an account up by — so this call is the difference between a user being able
+   * to reset their password and not.
+   */
+  async confirmEmail(email: string, code: string): Promise<Profile> {
+    const address = email.trim().toLowerCase();
+
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: address,
+      token: code,
+      type: 'email_change',
+    });
+    if (error !== null) throw translate(error);
+
+    const userId = data.user?.id;
+    if (userId === undefined) {
+      throw new ApiError(ApiErrorCode.OTP_INVALID, 'Confirmation returned no user');
+    }
+
+    // Mirror it onto the profile, which is what the app reads. The trigger
+    // copies the address at insert time only, and there was none back then.
+    await supabase
+      .from('profiles')
+      .update({ email: address, email_verified_at: new Date().toISOString() })
+      .eq('id', userId);
+
+    return this.loadProfile(userId);
+  }
+
+  /**
+   * Send the confirmation code again.
+   *
+   * Re-issuing the change is what triggers a fresh email; `resend` covers
+   * sign-up confirmations rather than an address added later.
+   */
+  async resendEmailConfirmation(email: string): Promise<void> {
+    const { error } = await supabase.auth.updateUser({ email: email.trim().toLowerCase() });
+    if (error !== null) throw translate(error);
+  }
+
   /** Re-authentication before a sensitive change, e.g. a payout number. */
   async reauthenticate(password: string): Promise<void> {
     const { data } = await supabase.auth.getUser();

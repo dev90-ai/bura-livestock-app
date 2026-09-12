@@ -183,6 +183,19 @@ export interface AuthApi {
 
   requestPasswordReset(identifier: string): Promise<void>;
   confirmPasswordReset(challengeId: string, code: string, newPassword: string): Promise<void>;
+
+  /**
+   * Confirm an email address using the code sent to it.
+   *
+   * Registration here is by phone, so an email is attached to the account
+   * afterwards and stays unconfirmed until its owner proves they can read the
+   * inbox. Password reset looks accounts up by the confirmed address, so this
+   * is the step that makes reset possible for a user.
+   */
+  confirmEmail(email: string, code: string): Promise<Profile>;
+  /** Send the confirmation code again, to the same address. */
+  resendEmailConfirmation(email: string): Promise<void>;
+
   /** @requiresNetwork Forces re-authentication before a sensitive change. */
   reauthenticate(password: string): Promise<void>;
 
