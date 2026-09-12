@@ -188,6 +188,22 @@ export class SupabaseAuthApi implements AuthApi {
       throw new ApiError(ApiErrorCode.SERVER_ERROR, 'Sign-up returned no user');
     }
 
+    /*
+     * Attach the email address, if one was given.
+     *
+     * `signUp` takes a phone OR an email as the identifier, not both, so the
+     * address the form collects has nowhere to go in that call. Left there, it
+     * is collected, shown back to the user, and silently discarded — and
+     * password reset, which is by email, could never work for anyone who
+     * registered through the app.
+     *
+     * Done after the account exists, using the session it just issued, so the
+     * user is only ever setting an address on their own account.
+     */
+    if (request.email != null && request.email !== '' && data.session !== null) {
+      await this.attachEmail(request.email, data.user.id);
+    }
+
     return {
       profileId: data.user.id as Uuid,
       // Supabase tracks the OTP against the phone number itself, so the
@@ -198,6 +214,31 @@ export class SupabaseAuthApi implements AuthApi {
       // what it must do while no SMS provider exists to deliver a code.
       session: data.session === null ? null : await this.toSession(data.session),
     };
+  }
+
+  /**
+   * Record an email address against a freshly created account.
+   *
+   * Two stores are involved. `profiles.email` is what the app displays, and is
+   * written here. `auth.users.email` is what password reset looks an account up
+   * by, and is NOT written here: `updateUser` parks a new address in
+   * `new_email` until the owner confirms it from their inbox, which is the
+   * correct behaviour — an unconfirmed address is a claim, not a fact.
+   *
+   * The consequence is worth being precise about: until the user confirms,
+   * password reset will not find them. Reset silently reports success for
+   * unknown addresses, by design, so this failure is invisible from the
+   * outside. Confirming turns it on.
+   *
+   * A failure here is not fatal. The account is already created and usable.
+   */
+  private async attachEmail(email: string, userId: string): Promise<void> {
+    const address = email.trim().toLowerCase();
+
+    // Sends the confirmation to the address given; applies on confirmation.
+    await supabase.auth.updateUser({ email: address }).catch(() => undefined);
+
+    await supabase.from('profiles').update({ email: address }).eq('id', userId);
   }
 
   async verifyOtp(request: VerifyOtpRequest): Promise<Session> {
