@@ -166,8 +166,15 @@ export const verifyOtpSchema = z.object({
 });
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 
+/**
+ * Password reset is by email only.
+ *
+ * A reset code has to reach the person, and the only channel that does so
+ * without a per-message cost is email. Accepting a phone number here would
+ * offer a route that silently goes nowhere.
+ */
 export const requestResetSchema = z.object({
-  identifier: z.string().trim().min(1, 'Enter your phone number or email'),
+  identifier: emailSchema,
 });
 export type RequestResetInput = z.infer<typeof requestResetSchema>;
 

@@ -39,32 +39,41 @@ export default function ForgotPassword() {
   });
 
   const onSubmit = handleSubmit((values) => {
-    request.mutate(values.identifier);
+    request.mutate(values.identifier.trim().toLowerCase());
   });
 
   if (request.isSuccess) {
+    const email = getValues('identifier').trim().toLowerCase();
+
     return (
       <View style={styles.root}>
         <ScrollView contentContainerStyle={styles.content}>
-          <AuthHeader title="Check your phone" onBack={() => router.back()} />
+          <AuthHeader title="Check your email" onBack={() => router.back()} />
           <View style={styles.confirmation}>
             <View style={styles.confirmIcon}>
               <Ionicons name="mail-open-outline" size={28} color={theme.colors.success} />
             </View>
+            {/* Phrased conditionally on purpose. Confirming that an address has
+                an account would tell anyone who asks who is registered. */}
             <Text variant="body" color="secondary">
-              If an account exists for{' '}
-              <Text variant="bodyMedium">{getValues('identifier')}</Text>, we have sent it a
-              6-digit reset code.
+              If an account exists for <Text variant="bodyMedium">{email}</Text>, we have sent
+              it a 6-digit reset code.
             </Text>
             <Text variant="caption" color="muted" style={styles.confirmHint}>
-              The code expires in 10 minutes. Password reset is completed in phase 2 of the
-              build; the request path is live now.
+              The code expires in one hour. Check your spam folder if it has not arrived.
             </Text>
           </View>
+          <Button
+            label="Enter the code"
+            onPress={() =>
+              router.push({ pathname: '/(auth)/reset-password', params: { email } })
+            }
+          />
           <Button
             label="Back to log in"
             variant="secondary"
             onPress={() => router.replace('/(auth)/login')}
+            style={styles.secondaryAction}
           />
         </ScrollView>
       </View>
@@ -79,7 +88,7 @@ export default function ForgotPassword() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <AuthHeader
           title="Reset your password"
-          subtitle="Enter the phone number or email on your account and we will send a code."
+          subtitle="Enter the email address on your account and we will send a 6-digit code."
           onBack={() => router.back()}
         />
 
@@ -89,11 +98,13 @@ export default function ForgotPassword() {
             name="identifier"
             render={({ field: { onChange, onBlur, value } }) => (
               <Input
-                label="Phone number or email"
-                icon="call-outline"
-                placeholder="0712 345 678"
-                keyboardType="phone-pad"
+                label="Email address"
+                icon="mail-outline"
+                placeholder="you@example.com"
+                keyboardType="email-address"
                 autoCapitalize="none"
+                autoComplete="email"
+                textContentType="emailAddress"
                 value={value}
                 onChangeText={onChange}
                 onBlur={onBlur}
@@ -130,6 +141,7 @@ const createStyles = (theme: Theme) =>
       gap: theme.spacing.md,
       marginBottom: theme.spacing.xxl,
     },
+    secondaryAction: { marginTop: theme.spacing.md },
     confirmIcon: {
       width: 64,
       height: 64,

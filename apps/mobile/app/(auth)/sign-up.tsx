@@ -94,6 +94,12 @@ export default function SignUp() {
       },
       {
         onSuccess: (result) => {
+          // A session means the account is already usable: the hook has signed
+          // the user in and the guard in the root layout is taking them to
+          // their role. Pushing the code screen here would put a dead end in
+          // front of someone who is already through.
+          if (result.session != null) return;
+
           router.push({
             pathname: '/(auth)/verify',
             params: { challengeId: result.otpChallengeId, sentTo: result.otpSentTo },

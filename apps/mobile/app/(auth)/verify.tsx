@@ -10,6 +10,7 @@
  */
 
 import { MOCK_OTP } from '@/api/mock/seed';
+import { isMockBackend } from '@/config/env';
 import { AuthHeader } from '@/components/auth/AuthHeader';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
@@ -163,16 +164,21 @@ export default function Verify() {
           }}
         />
 
-        <View style={styles.demoNote}>
-          <Ionicons name="construct-outline" size={15} color={theme.colors.accentText} />
-          <Text variant="caption" color="secondary" style={styles.demoText}>
-            No SMS is sent while the mock backend is active. Use code{' '}
-            <Text variant="captionMedium" color="accent" tabular>
-              {MOCK_OTP}
+        {/* Only while the seeded data is serving the app. Against a real
+            backend this note is false, and telling a user a code that does not
+            work is worse than telling them nothing. */}
+        {isMockBackend && (
+          <View style={styles.demoNote}>
+            <Ionicons name="construct-outline" size={15} color={theme.colors.accentText} />
+            <Text variant="caption" color="secondary" style={styles.demoText}>
+              No SMS is sent while the mock backend is active. Use code{' '}
+              <Text variant="captionMedium" color="accent" tabular>
+                {MOCK_OTP}
+              </Text>
+              .
             </Text>
-            .
-          </Text>
-        </View>
+          </View>
+        )}
       </View>
     </View>
   );

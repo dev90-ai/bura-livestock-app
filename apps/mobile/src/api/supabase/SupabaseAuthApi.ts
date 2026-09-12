@@ -194,6 +194,9 @@ export class SupabaseAuthApi implements AuthApi {
       // challenge id is the number the code was sent to.
       otpChallengeId: request.phone,
       otpSentTo: request.phone,
+      // Present when the project confirms phone sign-ups outright, which is
+      // what it must do while no SMS provider exists to deliver a code.
+      session: data.session === null ? null : await this.toSession(data.session),
     };
   }
 
@@ -278,26 +281,39 @@ export class SupabaseAuthApi implements AuthApi {
     }
   }
 
+  /**
+   * Send a reset code to an email address.
+   *
+   * Email only. A reset code has to reach the person, and SMS costs money per
+   * message where email does not — so the recovery channel is the one that
+   * works without a per-message budget.
+   *
+   * Always resolves successfully, even for an address with no account.
+   * Reporting "no such account" here would turn this screen into an oracle for
+   * discovering who is registered.
+   */
   async requestPasswordReset(identifier: string): Promise<void> {
     const classified = classifyIdentifier(identifier);
-    // Always resolves successfully. Reporting "no such account" here would
-    // turn this into an oracle for discovering registered numbers.
-    if (classified === null) return;
+    if (classified === null || classified.kind !== 'email') return;
 
-    if (classified.kind === 'email') {
-      await supabase.auth.resetPasswordForEmail(classified.value);
-      return;
-    }
-    await supabase.auth.signInWithOtp({ phone: classified.value });
+    await supabase.auth.resetPasswordForEmail(classified.value);
   }
 
+  /**
+   * Verify the emailed code and set the new password.
+   *
+   * `challengeId` is the email address the code was sent to. Verifying a
+   * recovery code issues a short-lived session, which is what authorises the
+   * password change that follows — so the two steps cannot be separated, and a
+   * code alone is never enough to take over an account.
+   */
   async confirmPasswordReset(
     challengeId: string,
     code: string,
     newPassword: string,
   ): Promise<void> {
     const { error: verifyError } = await supabase.auth.verifyOtp({
-      phone: challengeId,
+      email: challengeId,
       token: code,
       type: 'recovery',
     });
@@ -305,6 +321,11 @@ export class SupabaseAuthApi implements AuthApi {
 
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error !== null) throw translate(error);
+
+    // The recovery session is not the session the user should carry onward:
+    // they must log in with the password they just chose, which also proves it
+    // is the one they intended.
+    await supabase.auth.signOut().catch(() => undefined);
   }
 
   /** Re-authentication before a sensitive change, e.g. a payout number. */

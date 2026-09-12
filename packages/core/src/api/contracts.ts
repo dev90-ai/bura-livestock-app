@@ -134,9 +134,19 @@ export interface SignUpRequest {
 
 export interface SignUpResult {
   readonly profileId: Uuid;
-  /** Sign-up always lands on OTP verification; there is no session yet. */
+  /** Where a verification code was sent, when one was needed. */
   readonly otpChallengeId: string;
   readonly otpSentTo: string;
+  /**
+   * A session, when the backend confirmed the account outright.
+   *
+   * Whether registration needs a verification step is the backend's decision,
+   * not the client's: it depends on whether a channel exists to deliver a code.
+   * When a session comes back the account is already usable and the app goes
+   * straight to the user's role; when it does not, the code screen follows.
+   * The screen reads this rather than assuming either flow.
+   */
+  readonly session?: Session | null;
 }
 
 export interface VerifyOtpRequest {

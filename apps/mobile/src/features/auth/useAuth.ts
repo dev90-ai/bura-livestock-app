@@ -29,9 +29,22 @@ export function useLogin() {
   });
 }
 
+/**
+ * Register an account.
+ *
+ * When the backend confirms the account outright it returns a session, and the
+ * user is signed in here — the navigation guard then moves them to their role.
+ * When it does not, the caller sends them to the verification screen. Which of
+ * the two happens is the backend's decision, not this hook's.
+ */
 export function useSignUp() {
+  const signIn = useSessionStore((s) => s.signIn);
+
   return useMutation<SignUpResult, unknown, SignUpRequest>({
     mutationFn: (request) => api.auth.signUp(request),
+    onSuccess: (result) => {
+      if (result.session != null) signIn(result.session.profile);
+    },
   });
 }
 
@@ -49,6 +62,24 @@ export function useVerifyOtp() {
 export function useResendOtp() {
   return useMutation({
     mutationFn: (challengeId: string) => api.auth.resendOtp(challengeId),
+  });
+}
+
+/**
+ * Verify the emailed code and set a new password.
+ *
+ * Deliberately does not sign the user in afterwards. Making them log in with
+ * the password they just chose confirms it is the one they meant, and means a
+ * reset code alone never produces a usable session.
+ */
+export function useConfirmPasswordReset() {
+  return useMutation<
+    void,
+    unknown,
+    { challengeId: string; code: string; newPassword: string }
+  >({
+    mutationFn: ({ challengeId, code, newPassword }) =>
+      api.auth.confirmPasswordReset(challengeId, code, newPassword),
   });
 }
 
