@@ -11,7 +11,9 @@
  */
 
 import { AmountDialog } from '@/components/trading/AmountDialog';
+import { PayDialog } from '@/components/payments/PayDialog';
 import { OfferCard } from '@/components/trading/OfferCard';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader } from '@/components/ui/ListKit';
@@ -46,6 +48,7 @@ export default function TraderPurchases() {
 
   const [tab, setTab] = useState<Tab>('OFFERS');
   const [countering, setCountering] = useState<OfferRow | null>(null);
+  const [paying, setPaying] = useState<TransactionRow | null>(null);
 
   const offers = useMyOffers();
   const sales = useMyTransactions();
@@ -165,6 +168,7 @@ export default function TraderPurchases() {
             <PurchaseCard
               sale={item}
               viewerId={profile?.id ?? null}
+              onPay={() => setPaying(item)}
               onPress={() => router.push(`/animal/${item.animalCode}`)}
             />
           )}
@@ -177,6 +181,15 @@ export default function TraderPurchases() {
           }
         />
       )}
+
+      <PayDialog
+        visible={paying !== null}
+        transactionId={paying?.id ?? null}
+        animalCode={paying?.animalCode ?? ''}
+        amount={paying?.agreedPrice ?? 0}
+        defaultPhone={profile?.phone ?? null}
+        onClose={() => setPaying(null)}
+      />
 
       <AmountDialog
         visible={countering !== null}
@@ -219,10 +232,12 @@ export default function TraderPurchases() {
 function PurchaseCard({
   sale,
   viewerId,
+  onPay,
   onPress,
 }: {
   sale: TransactionRow;
   viewerId: string | null;
+  onPay: () => void;
   onPress: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
@@ -247,12 +262,22 @@ function PurchaseCard({
         KSh {sale.agreedPrice.toLocaleString()}
       </Text>
 
-      <View style={styles.step}>
-        <Text variant="caption" color={step.actor === 'you' ? 'primary' : 'muted'}>
-          {step.actor === 'you' ? 'Your move: ' : 'Next: '}
-          {step.label}
-        </Text>
-      </View>
+      {step.action === 'PAY' ? (
+        <Button
+          label="Pay by M-Pesa"
+          size="medium"
+          icon="phone-portrait-outline"
+          onPress={onPay}
+          style={styles.step}
+        />
+      ) : (
+        <View style={styles.step}>
+          <Text variant="caption" color={step.actor === 'you' ? 'primary' : 'muted'}>
+            {step.actor === 'you' ? 'Your move: ' : 'Next: '}
+            {step.label}
+          </Text>
+        </View>
+      )}
     </Card>
   );
 }

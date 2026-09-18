@@ -48,6 +48,14 @@ export interface OfferRow {
   readonly amount: number;
   readonly message: string | null;
   readonly status: OfferStatus;
+  /**
+   * Who wrote this offer.
+   *
+   * Stored rather than inferred. Inferring it from the status is right while
+   * an offer is live and wrong once it has been answered, which rendered a
+   * finished negotiation with every round attributed to the buyer.
+   */
+  readonly authorId: Uuid | null;
   readonly parentOfferId: Uuid | null;
   readonly respondedAt: string | null;
   readonly createdAt: string;

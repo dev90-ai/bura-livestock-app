@@ -44,8 +44,10 @@ export function OfferCard({
   const styles = useThemedStyles(createStyles);
 
   const live = offer.status === 'PENDING' || offer.status === 'COUNTERED';
-  // A PENDING offer was written by the buyer; a COUNTERED one by the seller.
-  const author = offer.status === 'COUNTERED' ? offer.sellerId : offer.buyerId;
+  // The backend records the author. The fallback covers rows written before
+  // that column existed, where the status is still the best evidence.
+  const author =
+    offer.authorId ?? (offer.status === 'COUNTERED' ? offer.sellerId : offer.buyerId);
   const iWroteIt = author === viewerId;
   const iMayAnswer = live && !iWroteIt && (offer.buyerId === viewerId || offer.sellerId === viewerId);
   const iMayWithdraw = live && iWroteIt && offer.buyerId === viewerId;

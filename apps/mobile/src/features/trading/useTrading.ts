@@ -138,14 +138,21 @@ export function useTransferOwnership() {
 export function nextStepFor(
   transaction: TransactionRow,
   viewerId: string | null,
-): { label: string; actor: 'you' | 'them'; action: 'CONFIRM_PAYMENT' | 'TRANSFER' | 'NONE' } {
+): {
+  label: string;
+  actor: 'you' | 'them';
+  action: 'PAY' | 'CONFIRM_PAYMENT' | 'TRANSFER' | 'NONE';
+} {
   const isSeller = transaction.sellerId === viewerId;
 
   switch (transaction.status) {
     case 'OFFER_ACCEPTED':
+      // Both sides have something to do here, and which one depends on how the
+      // money is moving. The buyer can pay by M-Pesa from the app; the seller
+      // can say cash arrived. Either settles the sale.
       return isSeller
         ? { label: 'Confirm you have been paid', actor: 'you', action: 'CONFIRM_PAYMENT' }
-        : { label: 'Pay the seller on collection', actor: 'them', action: 'NONE' };
+        : { label: 'Pay for this animal', actor: 'you', action: 'PAY' };
     case 'PAYMENT_CONFIRMED':
       return isSeller
         ? { label: 'Hand the animal over', actor: 'you', action: 'TRANSFER' }

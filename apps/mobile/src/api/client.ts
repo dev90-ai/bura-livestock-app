@@ -13,14 +13,17 @@
 import { MockAuthApi } from './mock/MockAuthApi';
 import { MockLivestockApi } from './mock/MockLivestockApi';
 import { MockNotificationApi } from './mock/MockNotificationApi';
+import { MockPaymentsApi } from './mock/MockPaymentsApi';
 import { MockProcessingApi } from './mock/MockProcessingApi';
 import { MockTradingApi } from './mock/MockTradingApi';
 import { SupabaseAuthApi } from './supabase/SupabaseAuthApi';
 import { SupabaseLivestockApi } from './supabase/SupabaseLivestockApi';
 import { SupabaseNotificationApi } from './supabase/SupabaseNotificationApi';
+import { SupabasePaymentsApi } from './supabase/SupabasePaymentsApi';
 import { SupabaseProcessingApi } from './supabase/SupabaseProcessingApi';
 import { SupabaseTradingApi } from './supabase/SupabaseTradingApi';
 import type { LivestockApi } from './livestock';
+import type { PaymentsApi } from './payments';
 import type { ProcessingApi } from './processing';
 import type { TradingApi } from './trading';
 import { ApiAdapterKind, env } from '@/config/env';
@@ -40,6 +43,7 @@ export interface ImplementedApi {
   readonly livestock: LivestockApi;
   readonly trading: TradingApi;
   readonly processing: ProcessingApi;
+  readonly payments: PaymentsApi;
 }
 
 /**
@@ -62,6 +66,7 @@ function createClient(): ImplementedApi {
         livestock: new SupabaseLivestockApi(),
         trading: new SupabaseTradingApi(),
         processing: new SupabaseProcessingApi(),
+        payments: new SupabasePaymentsApi(),
       };
     case ApiAdapterKind.MOCK:
       return {
@@ -70,6 +75,7 @@ function createClient(): ImplementedApi {
         livestock: new MockLivestockApi(),
         trading: new MockTradingApi(currentViewerId),
         processing: new MockProcessingApi(),
+        payments: new MockPaymentsApi(),
       };
   }
 }

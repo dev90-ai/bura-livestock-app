@@ -34,6 +34,7 @@ interface OfferViewRow {
   amount: number | string;
   message: string | null;
   status: OfferStatus;
+  author_id: string | null;
   parent_offer_id: string | null;
   responded_at: string | null;
   created_at: string;
@@ -78,6 +79,7 @@ function toOffer(row: OfferViewRow): OfferRow {
     amount: num(row.amount),
     message: row.message,
     status: row.status,
+    authorId: (row.author_id as Uuid | null) ?? null,
     parentOfferId: (row.parent_offer_id as Uuid | null) ?? null,
     respondedAt: row.responded_at,
     createdAt: row.created_at,
