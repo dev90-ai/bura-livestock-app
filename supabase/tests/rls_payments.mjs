@@ -129,14 +129,32 @@ const first = await acceptedSale(12000);
 }
 
 {
-  // No Daraja credentials in Vault yet: the refusal must say so plainly rather
-  // than failing with a driver error the user cannot act on.
-  const { error } = await trader.sb.rpc('mpesa_request_payment', {
+  /*
+   * Deliberately reads both ways.
+   *
+   * Before the Daraja credentials are in Vault this must refuse with a message
+   * an administrator can act on, rather than a driver error nobody can. Once
+   * they are in, the same call reaches Safaricom — and the number below is a
+   * made-up one, so the only acceptable outcomes are a refusal by us or a
+   * refusal by them. What must never happen is a silent success.
+   */
+  const { data, error } = await trader.sb.rpc('mpesa_request_payment', {
     p_transaction_id: first.sale.id, p_phone: '0712345678',
   });
   const message = error?.message ?? '';
-  check('an unconfigured gateway refuses with a message an administrator can act on',
-    message.includes('not configured'), message);
+
+  if (message.includes('not configured')) {
+    check('an unconfigured gateway refuses with a message an administrator can act on', true);
+  } else {
+    const pushed = one(data);
+    check('a configured gateway either pushes or refuses, never silently succeeds',
+      error !== null || (pushed?.checkout_request_id ?? '').length > 0,
+      message);
+    // Undo the push so the sale is still payable by the assertions below.
+    if (pushed?.id) await admin.from('payments').delete().eq('id', pushed.id);
+    await admin.from('transactions')
+      .update({ payment_status: 'INITIATED' }).eq('id', first.sale.id);
+  }
 }
 
 {
