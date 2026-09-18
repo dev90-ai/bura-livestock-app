@@ -13,8 +13,10 @@
 import { AttentionList } from '@/components/dashboard/AttentionList';
 import { DashboardHero } from '@/components/dashboard/DashboardHero';
 import { QuickActions } from '@/components/dashboard/Section';
-import { RecentActivity } from '@/components/dashboard/RecentActivity';
+import { AnimalRow } from '@/components/livestock/AnimalRow';
+import { SectionHeader } from '@/components/dashboard/Section';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
 import { farmerFigures } from '@/features/livestock/dashboardStats';
@@ -194,11 +196,40 @@ export default function FarmerHome() {
           </View>
         </View>
 
+        {/*
+          * The herd itself, not a feed about it.
+          *
+          * This was a recent-activity list, which on a farmer's own home screen
+          * mostly told them things they had just done — and, because a listed
+          * animal's trail is readable by anyone who might buy it, sometimes told
+          * them about other people's animals entirely. What a farmer opens the
+          * app for is their own livestock.
+          */}
         <View style={styles.section}>
-          <RecentActivity
-            emptyHint="Animals you register and their inspections will appear here."
-            onSeeAll={() => router.push('/(farmer)/livestock')}
+          <SectionHeader
+            title="My livestock"
+            actionLabel={rows.length > 0 ? 'See all' : undefined}
+            onAction={rows.length > 0 ? () => router.push('/(farmer)/livestock') : undefined}
           />
+          {rows.length === 0 ? (
+            <EmptyState
+              icon="albums-outline"
+              title="No animals yet"
+              description="Register your first animal and it appears here. A veterinary officer clears it, and then you can list it for sale."
+              actionLabel="Register an animal"
+              onAction={() => router.push('/register')}
+            />
+          ) : (
+            rows
+              .slice(0, 5)
+              .map((animal) => (
+                <AnimalRow
+                  key={animal.id}
+                  animal={{ ...animal, price: animal.askingPrice, saleAgreed: animal.saleAgreed }}
+                  onPress={() => router.push(`/animal/${animal.code}`)}
+                />
+              ))
+          )}
         </View>
       </ScrollView>
     </View>
