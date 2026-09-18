@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Bura Livestock — How the Roles Work Together</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: "Segoe UI", -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    color: #1B2A24;
+    font-size: 10.5pt;
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  header {
+    border-bottom: 3px solid #14663F;
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+  }
+  .eyebrow {
+    font-size: 9pt; letter-spacing: .14em; text-transform: uppercase;
+    color: #5A6B63; margin-bottom: 3px;
+  }
+  h1 { font-size: 21pt; margin: 0 0 3px; color: #14663F; }
+  .sub { font-size: 11pt; color: #3A4A43; font-weight: 300; }
+
+  h2 {
+    font-size: 12pt; color: #14663F; margin: 16px 0 5px;
+    page-break-after: avoid;
+  }
+  p { margin: 0 0 9px; }
+  .lead {
+    background: #F4F7F5; border-left: 3px solid #C9971B;
+    padding: 9px 12px; margin: 0 0 16px;
+  }
+
+  /* ---------- the chain ---------- */
+  .chain {
+    display: flex; align-items: stretch; gap: 0;
+    margin: 4px 0 18px; page-break-inside: avoid;
+  }
+  .node {
+    flex: 1; border: 1px solid #DCE5E0; border-top: 3px solid #14663F;
+    padding: 8px 7px; text-align: center; background: #FAFCFB;
+  }
+  .node.trader { border-top-color: #C9971B; }
+  .node.vet { border-top-color: #2F6FA8; }
+  .node.processor { border-top-color: #8A5A34; }
+  .node .who { font-size: 9.5pt; font-weight: 700; color: #1B2A24; display: block; }
+  .node .does { font-size: 8pt; color: #5A6B63; display: block; margin-top: 2px; }
+  .arrow {
+    display: flex; align-items: center; padding: 0 4px;
+    color: #14663F; font-size: 13pt; font-weight: 700;
+  }
+
+  .pair {
+    border: 1px solid #DCE5E0; padding: 9px 12px; margin-bottom: 9px;
+    page-break-inside: avoid;
+  }
+  .pair h3 {
+    margin: 0 0 4px; font-size: 10.5pt; color: #14663F;
+  }
+  .pair p { margin: 0; }
+
+  .note {
+    background: #FBF6EC; border: 1px solid #E8DCC0; border-left: 3px solid #14663F;
+    padding: 9px 12px; margin: 14px 0 0; font-size: 9.5pt;
+    page-break-inside: avoid;
+  }
+
+  footer {
+    margin-top: 18px; padding-top: 7px; border-top: 1px solid #DCE5E0;
+    font-size: 8.5pt; color: #5A6B63;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Tana River County &middot; Bura Livestock</div>
+  <h1>How the Roles Work Together</h1>
+  <div class="sub">The five users, and what passes between them</div>
+</header>
+
+<p class="lead">
+  <strong>The animal is the link.</strong> Every role touches the same record, identified by
+  the QR ear tag it carries. Nobody sends information to anybody directly — each role adds
+  an event to the animal's history, and the next role reads what the previous one wrote.
+  That is why the chain holds together, and why a dispute months later can still be settled.
+</p>
+
+<div class="chain">
+  <div class="node">
+    <span class="who">Farmer</span>
+    <span class="does">registers &amp; owns</span>
+  </div>
+  <div class="arrow">&rarr;</div>
+  <div class="node vet">
+    <span class="who">Vet Officer</span>
+    <span class="does">verifies health</span>
+  </div>
+  <div class="arrow">&rarr;</div>
+  <div class="node trader">
+    <span class="who">Trader</span>
+    <span class="does">buys &amp; moves</span>
+  </div>
+  <div class="arrow">&rarr;</div>
+  <div class="node processor">
+    <span class="who">Processor</span>
+    <span class="does">slaughters &amp; packs</span>
+  </div>
+</div>
+
+<h2>The working relationships</h2>
+
+<div class="pair">
+  <h3>Farmer &rarr; Veterinary Officer</h3>
+  <p>
+    The farmer registers an animal and it enters the system unverified, which means it cannot
+    be sold. To change that, the farmer requests an inspection, and the animal appears in the
+    veterinary officer's queue. This is the first handover in the chain: the farmer supplies
+    the animal and its details, the officer supplies the judgement.
+  </p>
+</div>
+
+<div class="pair">
+  <h3>Veterinary Officer &rarr; Farmer</h3>
+  <p>
+    The officer examines the animal, records vaccinations and treatments against its identity,
+    and either verifies it or flags it. Verification is the gate that unlocks the marketplace
+    for the farmer — no other role can open it. If the officer flags the animal instead, it is
+    blocked from trade entirely until the concern is cleared, which is how one officer can stop
+    a diseased animal from reaching the whole county's food chain.
+  </p>
+</div>
+
+<div class="pair">
+  <h3>Farmer &harr; Trader</h3>
+  <p>
+    Once verified, the farmer lists the animal with an asking price and it becomes visible to
+    every trader in the county. A trader scans the ear tag to confirm the animal is genuine and
+    reads its full history before committing, then places an offer. The two negotiate through
+    counter-offers until they agree or walk away. Neither of them confirms the payment or the
+    change of ownership: both are recorded by the system once money actually moves, so no party
+    can claim a sale that did not happen.
+  </p>
+</div>
+
+<div class="pair">
+  <h3>Trader &rarr; Veterinary Officer</h3>
+  <p>
+    A trader who has bought an animal usually needs to move it, and movement between wards
+    requires a permit. That puts the trader back in front of the veterinary officer — this time
+    for clearance to travel rather than clearance to sell. The officer is therefore the control
+    point at both ends of a trade.
+  </p>
+</div>
+
+<div class="pair">
+  <h3>Trader &rarr; Processor</h3>
+  <p>
+    The trader delivers the animal to an abattoir. The processor scans the same ear tag to
+    confirm the animal that arrived is the animal that was sold, and receives it into the
+    facility. Because the tag carries the whole history, the processor can see who raised the
+    animal, who inspected it and when — without taking the trader's word for any of it.
+  </p>
+</div>
+
+<div class="pair">
+  <h3>Processor &rarr; the consumer</h3>
+  <p>
+    The processor records the slaughter and produces a meat batch, which stays linked to the
+    individual animal it came from. That link is what lets a buyer at the meat counter trace a
+    cut back through the processor, the trader and the officer who cleared it, all the way to
+    the farmer who raised it. It is the whole point of the chain.
+  </p>
+</div>
+
+<div class="pair">
+  <h3>County Administrator &harr; everyone</h3>
+  <p>
+    The administrator takes part in no trade. Their role is oversight: verifying that traders
+    and processors are who they claim to be and hold valid licences, watching the county-wide
+    register, reading the audit log, and stepping in on disputes or flagged animals. A trader
+    whose business is unverified can browse the marketplace but cannot transact freely — so the
+    administrator effectively decides who is allowed to do business at all.
+  </p>
+</div>
+
+<div class="note">
+  <strong>Why it is built this way.</strong> Each role can only do its own part, and the parts
+  must happen in order: an animal cannot be listed before a veterinary officer verifies it,
+  cannot be moved without a permit, and cannot be processed before it has been legitimately
+  received. No single person can walk an animal through the chain alone, which is what makes
+  the record trustworthy rather than merely convenient.
+</div>
+
+<footer>
+  Bura Livestock &middot; Tana River County. Describes the system as designed; some
+  interactions are implemented against seeded data pending backend migration.
+</footer>
+
+</body>
+</html>
