@@ -17,6 +17,8 @@ import { ScreenHeader } from '@/components/ui/ListKit';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
 import { useMyAnimals } from '@/features/livestock/useLivestock';
+import { nextStepFor, useMyTransactions } from '@/features/trading/useTrading';
+import { useProfile } from '@/stores/session';
 import { useProcessingRecords, useReceiveAnimal } from '@/features/processing/useProcessing';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import type { LivestockRow } from '@/api/livestock';
@@ -34,9 +36,25 @@ export default function ProcessorReceive() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
 
+  const profile = useProfile();
   const herd = useMyAnimals();
   const { data: records = [] } = useProcessingRecords();
+  const { data: sales = [] } = useMyTransactions();
   const receive = useReceiveAnimal();
+
+  /*
+   * Bought, but not yet in your hands.
+   *
+   * Without this the screen simply said "nothing expected" while a sale was
+   * half finished, and the reason — nobody has paid, or the seller has not
+   * handed over — lived on a different tab. A processor looking for the button
+   * to book an animal in could not tell whether the app was broken or whether
+   * they still owed somebody money.
+   */
+  const onTheWay = useMemo(
+    () => sales.filter((t) => t.buyerId === profile?.id && t.status !== 'COMPLETED'),
+    [sales, profile?.id],
+  );
 
   // Anything already booked in has a processing record; everything else the
   // facility owns is still expected at the gate.
@@ -83,6 +101,43 @@ export default function ProcessorReceive() {
         }
       />
 
+      {onTheWay.length > 0 && (
+        <View style={styles.incoming}>
+          <Text variant="label" color="muted" style={styles.incomingTitle}>
+            Bought, not yet delivered
+          </Text>
+          {onTheWay.map((sale) => {
+            const step = nextStepFor(sale, profile?.id ?? null);
+            return (
+              <Card
+                key={sale.id}
+                style={styles.card}
+                onPress={() => router.push('/(processor)/purchases')}
+              >
+                <View style={styles.header}>
+                  <View style={styles.headerText}>
+                    <Text variant="bodyLarge">{sale.animalCode}</Text>
+                    <Text variant="caption" color="muted">
+                      from {sale.sellerName ?? 'the seller'} · KSh{' '}
+                      {sale.agreedPrice.toLocaleString()}
+                    </Text>
+                  </View>
+                </View>
+                <Text
+                  variant="caption"
+                  color={step.actor === 'you' ? 'primary' : 'warning'}
+                  style={styles.action}
+                >
+                  {step.actor === 'you'
+                    ? `Your move: ${step.label}`
+                    : `Waiting: ${step.label}`}
+                </Text>
+              </Card>
+            );
+          })}
+        </View>
+      )}
+
       <FlatList
         data={expected}
         keyExtractor={(a) => a.id}
@@ -124,7 +179,11 @@ export default function ProcessorReceive() {
           <EmptyState
             icon="enter-outline"
             title="Nothing to book in"
-            description="Animals you buy on the marketplace appear here once the seller hands them over. Book one in to start its processing record."
+            description={
+              onTheWay.length > 0
+                ? 'An animal appears here once the seller has been paid and has handed it over. Tap a sale above to see what is outstanding.'
+                : 'Animals you buy on the marketplace appear here once the seller hands them over. Book one in to start its processing record.'
+            }
             actionLabel="Browse the marketplace"
             onAction={() => router.push('/(processor)/market')}
           />
@@ -143,4 +202,6 @@ const createStyles = (theme: Theme) =>
     header: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
     headerText: { flex: 1 },
     action: { marginTop: theme.spacing.md },
+    incoming: { padding: theme.screenPadding, paddingBottom: 0 },
+    incomingTitle: { marginBottom: theme.spacing.sm },
   });
