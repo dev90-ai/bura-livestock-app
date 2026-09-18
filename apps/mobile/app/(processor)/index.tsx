@@ -1,103 +1,174 @@
 /**
- * Meat processor home.
+ * Processor home.
  *
- * Throughput for the day, then the traceability chain, which is the point of
- * the whole module: every batch resolves back to one source animal.
+ * The floor first: how many carcasses are in the building and what each of
+ * them is waiting for. Every figure here used to be a constant — twenty-seven
+ * meat batches on an account that had never processed anything — and now comes
+ * from the facility's own records.
+ *
+ * Where the next move belongs to a veterinary officer the screen says so.
+ * Silence there was read as the app being broken rather than as the abattoir
+ * waiting on an inspector.
  */
 
-import { useCountyAnimals } from '@/features/livestock/useLivestock';
-import { processorFigures } from '@/features/livestock/dashboardStats';
-import { RoleHeader } from '@/components/dashboard/RoleHeader';
-import { useUnreadCount } from '@/features/notifications/useNotifications';
-import { QuickActions, SectionHeader } from '@/components/dashboard/Section';
+import { AttentionList } from '@/components/dashboard/AttentionList';
+import { DashboardHero } from '@/components/dashboard/DashboardHero';
+import { QuickActions } from '@/components/dashboard/Section';
 import { RecentActivity } from '@/components/dashboard/RecentActivity';
+import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
+import { processorFigures } from '@/features/livestock/dashboardStats';
+import { useMyAnimals } from '@/features/livestock/useLivestock';
+import { useUnreadCount } from '@/features/notifications/useNotifications';
+import { useMeatBatches, useProcessingRecords } from '@/features/processing/useProcessing';
+import { useRealtimeStatus } from '@/features/realtime/useRealtimeStatus';
 import { useProfile } from '@/stores/session';
-import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import { Ionicons } from '@expo/vector-icons';
+import { useThemedStyles } from '@/theme/ThemeProvider';
 import { RoleAccent, type Theme } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
-
-/** The chain a single batch traces back through. */
-const CHAIN = [
-  { label: 'MB-000845', caption: 'Meat batch · 210 kg', icon: 'cube' },
-  { label: 'COW-000125', caption: 'Boran bull · 320 kg live', icon: 'nutrition' },
-  { label: 'Kipande Traders', caption: 'Purchased 02 Sep 2026', icon: 'briefcase' },
-  { label: 'Ahmed Hassan', caption: 'Bura ward · registered 14 Mar', icon: 'leaf' },
-] as const;
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 export default function ProcessorHome() {
-  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const profile = useProfile();
   const { t } = useTranslation();
-  const { data: unreadCount = 0 } = useUnreadCount();
 
-  const { data: county = [] } = useCountyAnimals();
-  const stats = useMemo(() => processorFigures(county), [county]);
+  const { data: unreadCount = 0 } = useUnreadCount();
+  const live = useRealtimeStatus() === 'live';
+
+  const records = useProcessingRecords();
+  const { data: batches = [] } = useMeatBatches();
+  const { data: mine = [] } = useMyAnimals();
+
+  const floor = records.data ?? [];
+  const stats = useMemo(
+    () => processorFigures(mine, { processing: floor, batches }),
+    [mine, floor, batches],
+  );
+
+  const readyToSlaughter = floor.filter((r) => r.status === 'ANTE_MORTEM_PASSED').length;
+  const readyToBatch = floor.filter((r) => r.status === 'POST_MORTEM_PASSED').length;
+  const withVet = floor.filter(
+    (r) => r.status === 'RECEIVED' || r.status === 'SLAUGHTERED',
+  ).length;
+  const toDispatch = batches.filter((b) => b.dispatchedAt === null).length;
+
+  // Bought but not yet booked in. Anything the facility owns without a record.
+  const expected = useMemo(() => {
+    const bookedIn = new Set(floor.map((r) => r.animalId));
+    return mine.filter((a) => !bookedIn.has(a.id) && a.status !== 'FLAGGED').length;
+  }, [mine, floor]);
 
   return (
     <View style={styles.root}>
       <RoleHeader
         name={profile?.fullName ?? ''}
         roleLabel={t('role.processor.title')}
-        subtitle="Bura Modern Abattoir"
-        accent={RoleAccent.EARTH}
+        subtitle={`${stats.awaitingProcessing} on the floor`}
+        accent={RoleAccent.DEEP}
         unreadCount={unreadCount}
         onPressNotifications={() => router.push('/notifications')}
         onPressProfile={() => router.push('/(processor)/profile')}
       />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.stats}>
-          <StatCard
-            label="Received today"
-            value={stats.receivedToday}
-            icon="enter"
-            tone="earth"
-            onPress={() => router.push('/(processor)/receive')}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={records.isRefetching}
+            onRefresh={() => void records.refetch()}
           />
-          <StatCard
-            label="Awaiting processing"
-            value={stats.awaitingProcessing}
-            icon="hourglass"
-            tone="warning"
-            onPress={() => router.push('/(processor)/processing')}
-          />
-          <StatCard
-            label="Processed today"
-            value={stats.processedToday}
-            icon="checkmark-done"
-            tone="success"
-          />
-          <StatCard
-            label="Meat batches"
-            value={stats.meatBatches}
-            icon="cube"
-            tone="earth"
-            onPress={() => router.push('/(processor)/batches')}
-          />
-        </View>
+        }
+      >
+        <DashboardHero
+          accent={RoleAccent.DEEP}
+          icon="business"
+          headline={stats.awaitingProcessing}
+          headlineLabel={
+            stats.awaitingProcessing === 1 ? 'carcass on the floor' : 'carcasses on the floor'
+          }
+          caption={
+            stats.awaitingProcessing === 0
+              ? 'Nothing in the building. Book in what you have bought.'
+              : `${withVet} with the vet · ${readyToSlaughter + readyToBatch} ready for you`
+          }
+          live={live}
+          onPress={() => router.push('/(processor)/processing')}
+          metrics={[
+            { label: 'Received today', value: stats.receivedToday },
+            {
+              label: 'Batches',
+              value: stats.meatBatches,
+              onPress: () => router.push('/(processor)/batches'),
+            },
+            { label: 'Slaughtered today', value: stats.processedToday },
+          ]}
+        />
+
+        <AttentionList
+          items={[
+            {
+              key: 'expected',
+              label: 'Bought and waiting to be booked in',
+              count: expected,
+              icon: 'enter-outline',
+              tone: 'info',
+              onPress: () => router.push('/(processor)/receive'),
+            },
+            {
+              key: 'slaughter',
+              label: 'Passed ante mortem — ready for slaughter',
+              count: readyToSlaughter,
+              icon: 'cut-outline',
+              tone: 'success',
+              onPress: () => router.push('/(processor)/processing'),
+            },
+            {
+              key: 'batch',
+              label: 'Passed post mortem — ready for batching',
+              count: readyToBatch,
+              icon: 'cube-outline',
+              tone: 'success',
+              onPress: () => router.push('/(processor)/processing'),
+            },
+            {
+              key: 'dispatch',
+              label: 'Batches in store awaiting dispatch',
+              count: toDispatch,
+              icon: 'send-outline',
+              tone: 'info',
+              onPress: () => router.push('/(processor)/batches'),
+            },
+            {
+              key: 'vet',
+              label: 'Waiting on a veterinary inspection',
+              count: withVet,
+              icon: 'medkit-outline',
+              tone: 'warning',
+              onPress: () => router.push('/(processor)/processing'),
+            },
+          ]}
+        />
 
         <View style={styles.actions}>
           <QuickActions
-            accent={RoleAccent.EARTH}
+            accent={RoleAccent.DEEP}
             actions={[
               {
                 key: 'receive',
-                label: 'Receive animal',
-                icon: 'qr-code',
+                label: 'Book in stock',
+                icon: 'enter-outline',
                 primary: true,
                 onPress: () => router.push('/(processor)/receive'),
               },
               {
                 key: 'batches',
-                label: 'Meat batches',
+                label: 'Batches',
                 icon: 'cube',
                 onPress: () => router.push('/(processor)/batches'),
               },
@@ -106,8 +177,30 @@ export default function ProcessorHome() {
         </View>
 
         <View style={styles.section}>
+          <Text variant="label" color="muted" style={styles.sectionTitle}>
+            This facility
+          </Text>
+          <View style={styles.stats}>
+            <StatCard
+              label="Animals handled"
+              value={floor.length}
+              icon="albums"
+              tone="default"
+              onPress={() => router.push('/(processor)/processing')}
+            />
+            <StatCard
+              label="Batches created"
+              value={stats.meatBatches}
+              icon="cube"
+              tone="earth"
+              onPress={() => router.push('/(processor)/batches')}
+            />
+          </View>
+        </View>
+
+        <View style={styles.section}>
           <RecentActivity
-            emptyHint="Animals received and batches produced will appear here."
+            emptyHint="Intake, inspections and batches for this facility will appear here."
             onSeeAll={() => router.push('/(processor)/processing')}
           />
         </View>
@@ -121,30 +214,7 @@ const createStyles = (theme: Theme) =>
     root: { flex: 1, backgroundColor: theme.colors.background },
     content: { padding: theme.screenPadding, paddingBottom: theme.spacing.xxxl },
     stats: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-    actions: { marginTop: theme.spacing.lg },
+    actions: { marginTop: theme.spacing.xl },
     section: { marginTop: theme.spacing.xl },
-    chain: {
-      padding: theme.spacing.md,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-    },
-    chainIntro: { marginBottom: theme.spacing.md },
-    chainStep: { flexDirection: 'row', gap: theme.spacing.md },
-    chainRail: { alignItems: 'center', width: 22 },
-    chainDot: {
-      width: 22,
-      height: 22,
-      borderRadius: 11,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    chainLine: {
-      flex: 1,
-      width: 1.5,
-      backgroundColor: theme.colors.border,
-      marginVertical: 2,
-    },
-    chainText: { flex: 1, paddingBottom: theme.spacing.md, gap: 1 },
+    sectionTitle: { marginBottom: theme.spacing.sm },
   });

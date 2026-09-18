@@ -1,36 +1,63 @@
 /**
  * Veterinary officer home.
  *
- * The queue first — how many animals are waiting on this officer — because
- * that is the number that decides their day. Health alerts get a danger tone
- * even at zero, so the row is always in the same place when it matters.
+ * The queue decides this officer's day, so it is the headline. It now counts
+ * both ends of the chain: animals on farms waiting to be cleared for sale, and
+ * carcasses at abattoirs waiting to be cleared for the food chain. The second
+ * kind existed nowhere on this screen before, which meant the only way to find
+ * out an abattoir was waiting was for somebody to ring.
  */
 
-import { useCountyAnimals } from '@/features/livestock/useLivestock';
-import { vetFigures } from '@/features/livestock/dashboardStats';
-import { RoleHeader } from '@/components/dashboard/RoleHeader';
-import { useUnreadCount } from '@/features/notifications/useNotifications';
-import { QuickActions, SectionHeader } from '@/components/dashboard/Section';
+import { AttentionList } from '@/components/dashboard/AttentionList';
+import { DashboardHero } from '@/components/dashboard/DashboardHero';
+import { QuickActions } from '@/components/dashboard/Section';
 import { RecentActivity } from '@/components/dashboard/RecentActivity';
+import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
+import { vetFigures } from '@/features/livestock/dashboardStats';
+import { useCountyAnimals } from '@/features/livestock/useLivestock';
+import { useUnreadCount } from '@/features/notifications/useNotifications';
+import { useAwaitingInspection } from '@/features/processing/useProcessing';
+import { useRealtimeStatus } from '@/features/realtime/useRealtimeStatus';
 import { useProfile } from '@/stores/session';
 import { useThemedStyles } from '@/theme/ThemeProvider';
-import { RoleAccent, type Theme } from '@bura/core';
+import { RoleAccent, VerificationStatus, type Theme } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 export default function VetHome() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const profile = useProfile();
   const { t } = useTranslation();
-  const { data: unreadCount = 0 } = useUnreadCount();
 
-  const { data: county = [] } = useCountyAnimals();
-  const stats = useMemo(() => vetFigures(county), [county]);
+  const { data: unreadCount = 0 } = useUnreadCount();
+  const live = useRealtimeStatus() === 'live';
+
+  const register = useCountyAnimals();
+  const { data: atFacility = [] } = useAwaitingInspection();
+
+  const county = register.data ?? [];
+  const stats = useMemo(
+    () => vetFigures(county, { processing: atFacility }),
+    [county, atFacility],
+  );
+
+  const onFarm = useMemo(
+    () =>
+      county.filter(
+        (a) =>
+          a.verificationStatus === VerificationStatus.UNVERIFIED ||
+          a.verificationStatus === VerificationStatus.PENDING,
+      ).length,
+    [county],
+  );
+
+  const anteMortem = atFacility.filter((r) => r.status === 'RECEIVED').length;
+  const postMortem = atFacility.filter((r) => r.status === 'SLAUGHTERED').length;
 
   return (
     <View style={styles.root}>
@@ -44,78 +71,121 @@ export default function VetHome() {
         onPressProfile={() => router.push('/(vet)/profile')}
       />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.stats}>
-          <StatCard
-            label="Pending inspections"
-            value={stats.pendingInspections}
-            icon="hourglass"
-            tone="warning"
-            onPress={() => router.push('/(vet)/inspections')}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={register.isRefetching}
+            onRefresh={() => void register.refetch()}
           />
-          <StatCard
-            label="Inspected today"
-            value={stats.inspectedToday}
-            icon="checkmark-done"
-            tone="success"
-          />
-          <StatCard
-            label="Verified animals"
-            value={stats.verifiedAnimals}
-            icon="shield-checkmark"
-            tone="info"
-            onPress={() => router.push('/(vet)/animals')}
-          />
-          <StatCard
-            label="Health alerts"
-            value={stats.healthAlerts}
-            icon="warning"
-            tone="danger"
-            onPress={() => router.push('/(vet)/animals')}
-          />
-          <StatCard
-            label="Vaccinations"
-            value={stats.vaccinationsThisMonth}
-            icon="medkit"
-            tone="primary"
-            hint="This month"
-          />
-        </View>
+        }
+      >
+        <DashboardHero
+          accent={RoleAccent.INFO}
+          icon="clipboard"
+          headline={stats.pendingInspections}
+          headlineLabel={
+            stats.pendingInspections === 1 ? 'inspection waiting on you' : 'inspections waiting on you'
+          }
+          caption={
+            stats.pendingInspections === 0
+              ? 'The queue is clear.'
+              : `${onFarm} on farms · ${anteMortem + postMortem} at abattoirs`
+          }
+          live={live}
+          onPress={() => router.push('/(vet)/inspections')}
+          metrics={[
+            { label: 'Verified in county', value: stats.verifiedAnimals },
+            { label: 'Cleared today', value: stats.inspectedToday },
+            { label: 'Flagged', value: stats.healthAlerts },
+          ]}
+        />
+
+        <AttentionList
+          items={[
+            {
+              key: 'farm',
+              label: 'Animals on farms awaiting verification',
+              count: onFarm,
+              icon: 'hourglass',
+              tone: 'warning',
+              onPress: () => router.push('/(vet)/inspections'),
+            },
+            {
+              key: 'ante',
+              label: 'Ante-mortem inspections due at abattoirs',
+              count: anteMortem,
+              icon: 'medkit',
+              tone: 'info',
+              onPress: () => router.push('/(vet)/inspections'),
+            },
+            {
+              key: 'post',
+              label: 'Post-mortem inspections due at abattoirs',
+              count: postMortem,
+              icon: 'medkit-outline',
+              tone: 'info',
+              onPress: () => router.push('/(vet)/inspections'),
+            },
+            {
+              key: 'flagged',
+              label: 'Animals you have flagged',
+              count: stats.healthAlerts,
+              icon: 'alert-circle',
+              tone: 'danger',
+              onPress: () => router.push('/(vet)/animals'),
+            },
+          ]}
+        />
 
         <View style={styles.actions}>
           <QuickActions
             accent={RoleAccent.INFO}
             actions={[
               {
-                key: 'scan',
-                label: 'Scan animal',
-                icon: 'qr-code',
-                primary: true,
-                onPress: () => router.push('/(vet)/scan'),
-              },
-              {
-                key: 'queue',
+                key: 'inspections',
                 label: 'Inspection queue',
                 icon: 'clipboard',
+                primary: true,
                 onPress: () => router.push('/(vet)/inspections'),
+              },
+              {
+                key: 'scan',
+                label: 'Scan QR',
+                icon: 'qr-code',
+                onPress: () => router.push('/(vet)/scan'),
               },
             ]}
           />
         </View>
 
         <View style={styles.section}>
-          <RecentActivity
-            emptyHint="Inspections and verifications you record will appear here."
-            onSeeAll={() => router.push('/(vet)/inspections')}
-          />
+          <Text variant="label" color="muted" style={styles.sectionTitle}>
+            The county register
+          </Text>
+          <View style={styles.stats}>
+            <StatCard
+              label="Animals registered"
+              value={county.length}
+              icon="albums"
+              tone="default"
+              onPress={() => router.push('/(vet)/animals')}
+            />
+            <StatCard
+              label="Verified"
+              value={stats.verifiedAnimals}
+              icon="shield-checkmark"
+              tone="success"
+            />
+          </View>
         </View>
 
-        <View style={styles.note}>
-          <Text variant="caption" color="secondary">
-            You can verify health, issue movement permits and raise outbreak alerts. Managing
-            user accounts and system settings is reserved to the county administrator, and that
-            limit is enforced by the database rather than by this app.
-          </Text>
+        <View style={styles.section}>
+          <RecentActivity
+            emptyHint="Registrations and inspections across the county will appear here."
+            onSeeAll={() => router.push('/(vet)/animals')}
+          />
         </View>
       </ScrollView>
     </View>
@@ -127,12 +197,7 @@ const createStyles = (theme: Theme) =>
     root: { flex: 1, backgroundColor: theme.colors.background },
     content: { padding: theme.screenPadding, paddingBottom: theme.spacing.xxxl },
     stats: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-    actions: { marginTop: theme.spacing.lg },
+    actions: { marginTop: theme.spacing.xl },
     section: { marginTop: theme.spacing.xl },
-    note: {
-      marginTop: theme.spacing.xl,
-      padding: theme.spacing.md,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.surfaceSelected,
-    },
+    sectionTitle: { marginBottom: theme.spacing.sm },
   });

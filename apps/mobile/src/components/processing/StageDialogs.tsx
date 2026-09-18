@@ -20,6 +20,7 @@ import { useThemedStyles } from '@/theme/ThemeProvider';
 import type {
   CarcassGrade,
   DestinationType,
+  InspectionResult,
   MeatProductType,
   SlaughterMethod,
   StorageCondition,
@@ -330,6 +331,115 @@ export function BatchDialog({
         value={name}
         onChangeText={setName}
         placeholder="e.g. Bura Meat Centre"
+      />
+    </Sheet>
+  );
+}
+
+export interface InspectionDialogProps {
+  readonly visible: boolean;
+  readonly animalCode: string;
+  readonly stage: 'ANTE_MORTEM' | 'POST_MORTEM';
+  readonly busy: boolean;
+  readonly onCancel: () => void;
+  readonly onConfirm: (result: InspectionResult, notes: string | null) => void;
+}
+
+/**
+ * The veterinary officer's judgement on a carcass or a live animal.
+ *
+ * Notes are optional on a pass and expected on a refusal: "why was this
+ * condemned" is the question the record exists to answer, and an empty field
+ * there makes the whole inspection worthless as evidence.
+ */
+export function InspectionDialog({
+  visible,
+  animalCode,
+  stage,
+  busy,
+  onCancel,
+  onConfirm,
+}: InspectionDialogProps) {
+  const styles = useThemedStyles(createStyles);
+
+  const [result, setResult] = useState<InspectionResult>('PASS');
+  const [notes, setNotes] = useState('');
+  const [touched, setTouched] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    setResult('PASS');
+    setNotes('');
+    setTouched(false);
+  }, [visible]);
+
+  const ante = stage === 'ANTE_MORTEM';
+  const needsReason = result === 'REJECT' && notes.trim() === '';
+
+  return (
+    <Sheet
+      visible={visible}
+      title={ante ? 'Ante-mortem inspection' : 'Post-mortem inspection'}
+      description={
+        ante
+          ? `Is ${animalCode} fit for slaughter? A refusal takes it out of the food chain.`
+          : `Is the carcass from ${animalCode} fit for human consumption? A refusal condemns it.`
+      }
+      busy={busy}
+      onCancel={onCancel}
+      footer={
+        <>
+          <Button
+            label="Cancel"
+            variant="ghost"
+            onPress={onCancel}
+            disabled={busy}
+            style={styles.action}
+          />
+          <Button
+            label="Record"
+            variant={result === 'REJECT' ? 'danger' : 'primary'}
+            onPress={() => {
+              setTouched(true);
+              if (needsReason) return;
+              onConfirm(result, notes.trim() === '' ? null : notes.trim());
+            }}
+            loading={busy}
+            disabled={busy}
+            style={styles.action}
+          />
+        </>
+      }
+    >
+      <Text variant="label" color="muted" style={styles.groupLabel}>
+        Result
+      </Text>
+      <FilterChips
+        selected={result}
+        onSelect={setResult}
+        options={[
+          { value: 'PASS', label: 'Pass' },
+          { value: 'CONDITIONAL', label: 'Conditional' },
+          { value: 'REJECT', label: ante ? 'Reject' : 'Condemn' },
+        ]}
+      />
+
+      <Input
+        label={result === 'PASS' ? 'Notes (optional)' : 'Reason'}
+        value={notes}
+        onChangeText={(next) => {
+          setNotes(next);
+          setTouched(true);
+        }}
+        placeholder={
+          result === 'REJECT'
+            ? ante
+              ? 'e.g. Lame, signs of fever'
+              : 'e.g. Lesions on the liver'
+            : 'e.g. Fit, no findings'
+        }
+        multiline
+        error={touched && needsReason ? 'Say why it was refused.' : undefined}
       />
     </Sheet>
   );

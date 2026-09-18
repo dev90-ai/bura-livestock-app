@@ -1,40 +1,70 @@
 /**
  * Trader home.
  *
- * Market availability first, then the trader's own position — offers out,
- * accepted, purchased — then the newest listings, because a trader's day
- * starts with "what came on the market since I last looked?".
+ * A trader's day starts with two questions: what came on the market, and where
+ * are my offers. The hero answers the first, the attention list the second.
+ *
+ * The "your account is being verified, offers are capped" banner has gone. It
+ * was never true — nothing capped anything — and it is now wrong in principle
+ * too: the county asked for no approval gate, so a trader can bid from the
+ * moment they register.
  */
 
-import { useMarketplace, useMyAnimals } from '@/features/livestock/useLivestock';
-import { traderFigures } from '@/features/livestock/dashboardStats';
-import { RoleHeader } from '@/components/dashboard/RoleHeader';
-import { useUnreadCount } from '@/features/notifications/useNotifications';
+import { AttentionList } from '@/components/dashboard/AttentionList';
+import { DashboardHero } from '@/components/dashboard/DashboardHero';
 import { QuickActions, SectionHeader } from '@/components/dashboard/Section';
+import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { AnimalRow } from '@/components/livestock/AnimalRow';
-import { StatCard } from '@/components/ui/StatCard';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Text } from '@/components/ui/Text';
+import { traderFigures } from '@/features/livestock/dashboardStats';
+import { useMarketplace, useMyAnimals } from '@/features/livestock/useLivestock';
+import { useUnreadCount } from '@/features/notifications/useNotifications';
+import { useRealtimeStatus } from '@/features/realtime/useRealtimeStatus';
+import { useMyOffers, useMyTransactions, useOffersToAnswer } from '@/features/trading/useTrading';
 import { useProfile } from '@/stores/session';
 import { useThemedStyles } from '@/theme/ThemeProvider';
-import { RoleAccent, VerificationStatus, type Theme } from '@bura/core';
+import { RoleAccent, type Theme } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 export default function TraderHome() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const profile = useProfile();
   const { t } = useTranslation();
+
   const { data: unreadCount = 0 } = useUnreadCount();
+  const live = useRealtimeStatus() === 'live';
 
-  const { data: MARKET_ANIMALS = [] } = useMarketplace();
+  const market = useMarketplace();
   const { data: mine = [] } = useMyAnimals();
-  const stats = useMemo(() => traderFigures(MARKET_ANIMALS, mine), [MARKET_ANIMALS, mine]);
-  const newest = useMemo(() => MARKET_ANIMALS.slice(0, 5), []);
+  const { data: myOffers = [] } = useMyOffers();
+  const { data: toAnswer = [] } = useOffersToAnswer();
+  const { data: sales = [] } = useMyTransactions();
 
-  const unverified = profile?.verificationStatus !== VerificationStatus.VERIFIED;
+  const listed = market.data ?? [];
+
+  const stats = useMemo(
+    () =>
+      traderFigures(listed, mine, {
+        offers: myOffers,
+        transactions: sales,
+        viewerId: profile?.id ?? null,
+      }),
+    [listed, mine, myOffers, sales, profile?.id],
+  );
+
+  // The dependency array used to be empty here, so the newest listings never
+  // changed after the first render however fresh the data behind them was.
+  const newest = useMemo(() => listed.slice(0, 5), [listed]);
+
+  const awaitingMe = useMemo(
+    () => sales.filter((s) => s.buyerId === profile?.id && s.status !== 'COMPLETED').length,
+    [sales, profile?.id],
+  );
 
   return (
     <View style={styles.root}>
@@ -48,56 +78,75 @@ export default function TraderHome() {
         onPressProfile={() => router.push('/(trader)/profile')}
       />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {unverified && (
-          <View style={styles.warning}>
-            <Text variant="captionMedium" color="warning">
-              Your business account is still being verified
-            </Text>
-            <Text variant="caption" color="secondary">
-              You can browse and scan animals, but offers are capped until the county approves
-              your documents.
-            </Text>
-          </View>
-        )}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={market.isRefetching}
+            onRefresh={() => void market.refetch()}
+          />
+        }
+      >
+        <DashboardHero
+          accent={RoleAccent.ACCENT}
+          icon="storefront"
+          headline={stats.availableAnimals}
+          headlineLabel={
+            stats.availableAnimals === 1 ? 'animal on the market' : 'animals on the market'
+          }
+          caption={
+            stats.availableAnimals === 0
+              ? 'Nothing is listed in the county yet.'
+              : 'Every one has been verified by a veterinary officer.'
+          }
+          live={live}
+          onPress={() => router.push('/(trader)/market')}
+          metrics={[
+            {
+              label: 'My offers',
+              value: stats.activeOffers,
+              onPress: () => router.push('/(trader)/purchases'),
+            },
+            {
+              label: 'Bought',
+              value: stats.purchased,
+              onPress: () => router.push('/(trader)/purchases'),
+            },
+            {
+              label: 'Spent this month',
+              value: `KSh ${stats.spendThisMonth.toLocaleString()}`,
+            },
+          ]}
+        />
 
-        <View style={styles.stats}>
-          <StatCard
-            label="Available animals"
-            value={stats.availableAnimals}
-            icon="storefront"
-            tone="primary"
-            onPress={() => router.push('/(trader)/market')}
-          />
-          <StatCard
-            label="Active offers"
-            value={stats.activeOffers}
-            icon="chatbubble-ellipses"
-            tone="warning"
-            onPress={() => router.push('/(trader)/purchases')}
-          />
-          <StatCard
-            label="Accepted"
-            value={stats.acceptedOffers}
-            icon="checkmark-circle"
-            tone="success"
-            hint="Awaiting payment"
-          />
-          <StatCard
-            label="Purchased"
-            value={stats.purchased}
-            icon="bag-handle"
-            tone="info"
-            onPress={() => router.push('/(trader)/purchases')}
-          />
-        </View>
+        <AttentionList
+          items={[
+            {
+              key: 'counters',
+              label: 'Counter-offers waiting on your reply',
+              count: toAnswer.length,
+              icon: 'swap-horizontal',
+              tone: 'info',
+              onPress: () => router.push('/(trader)/purchases'),
+            },
+            {
+              key: 'sales',
+              label: 'Purchases still to collect and pay for',
+              count: awaitingMe,
+              icon: 'cash-outline',
+              tone: 'success',
+              onPress: () => router.push('/(trader)/purchases'),
+            },
+          ]}
+        />
 
         <View style={styles.actions}>
           <QuickActions
             accent={RoleAccent.ACCENT}
             actions={[
               {
-                key: 'browse',
+                key: 'market',
                 label: 'Browse market',
                 icon: 'storefront',
                 primary: true,
@@ -105,7 +154,7 @@ export default function TraderHome() {
               },
               {
                 key: 'scan',
-                label: 'Scan animal',
+                label: 'Scan QR',
                 icon: 'qr-code',
                 onPress: () => router.push('/(trader)/scan'),
               },
@@ -113,36 +162,44 @@ export default function TraderHome() {
           />
         </View>
 
-        <View style={styles.spend}>
-          <View>
-            <Text variant="caption" color="secondary">
-              Spend this month
-            </Text>
-            <Text variant="numericLarge" tabular>
-              KSh {stats.spendThisMonth.toLocaleString()}
-            </Text>
-          </View>
-          <Text variant="caption" color="muted">
-            {stats.purchased} animals
-          </Text>
-        </View>
-
         <View style={styles.section}>
           <SectionHeader
-            title="New on the market"
-            actionLabel="See all"
-            onAction={() => router.push('/(trader)/market')}
+            title="Newest on the market"
+            actionLabel={newest.length > 0 ? 'See all' : undefined}
+            onAction={newest.length > 0 ? () => router.push('/(trader)/market') : undefined}
           />
-          <View style={styles.list}>
-            {newest.map((animal) => (
+          {newest.length === 0 ? (
+            <EmptyState
+              icon="storefront-outline"
+              title="Nothing listed yet"
+              description="When a farmer lists a verified animal it appears here, and you can make an offer on it straight away."
+            />
+          ) : (
+            newest.map((animal) => (
               <AnimalRow
                 key={animal.id}
                 animal={{ ...animal, price: animal.askingPrice }}
-                onPress={() => router.push('/(trader)/market')}
+                onPress={() => router.push(`/animal/${animal.code}`)}
               />
-            ))}
-          </View>
+            ))
+          )}
         </View>
+
+        {stats.spendThisMonth > 0 && (
+          <View style={styles.spend}>
+            <View>
+              <Text variant="caption" color="secondary">
+                Spent this month
+              </Text>
+              <Text variant="numericLarge" color="success" tabular>
+                KSh {stats.spendThisMonth.toLocaleString()}
+              </Text>
+            </View>
+            <Text variant="caption" color="muted">
+              {stats.acceptedOffers} offers accepted
+            </Text>
+          </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -152,15 +209,8 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: theme.colors.background },
     content: { padding: theme.screenPadding, paddingBottom: theme.spacing.xxxl },
-    warning: {
-      padding: theme.spacing.md,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.warningTint,
-      marginBottom: theme.spacing.lg,
-      gap: 2,
-    },
-    stats: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-    actions: { marginTop: theme.spacing.lg },
+    actions: { marginTop: theme.spacing.xl },
+    section: { marginTop: theme.spacing.xl },
     spend: {
       flexDirection: 'row',
       alignItems: 'flex-end',
@@ -168,15 +218,6 @@ const createStyles = (theme: Theme) =>
       marginTop: theme.spacing.lg,
       padding: theme.spacing.md,
       borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-    },
-    section: { marginTop: theme.spacing.xl },
-    list: {
-      borderRadius: theme.radius.lg,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      overflow: 'hidden',
+      backgroundColor: theme.colors.successTint,
     },
   });

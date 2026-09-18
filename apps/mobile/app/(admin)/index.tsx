@@ -1,49 +1,69 @@
 /**
- * Administrator dashboard.
+ * Administrator home.
  *
- * County-wide figures, the user breakdown by role, and the queues waiting on an
- * officer. Charts belong on the web console; on a phone the useful thing is the
- * numbers and a way into each queue.
+ * The county at a glance. An administrator is not doing the work — they are
+ * watching whether the chain is moving — so the headline is the register and
+ * the attention list is where the chain has stalled: animals nobody has
+ * inspected, carcasses nobody has cleared, accounts under suspension.
  */
 
-import { useCountyAnimals } from '@/features/livestock/useLivestock';
-import { adminFigures } from '@/features/livestock/dashboardStats';
-import { roleCountsOf, useCountyUsers } from '@/features/users/useUsers';
-import { RoleHeader } from '@/components/dashboard/RoleHeader';
-import { useUnreadCount } from '@/features/notifications/useNotifications';
-import { SectionHeader } from '@/components/dashboard/Section';
+import { AttentionList } from '@/components/dashboard/AttentionList';
+import { DashboardHero } from '@/components/dashboard/DashboardHero';
+import { QuickActions } from '@/components/dashboard/Section';
 import { RecentActivity } from '@/components/dashboard/RecentActivity';
+import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
+import { adminFigures } from '@/features/livestock/dashboardStats';
+import { useCountyAnimals } from '@/features/livestock/useLivestock';
+import { useUnreadCount } from '@/features/notifications/useNotifications';
+import { useAwaitingInspection, useMeatBatches } from '@/features/processing/useProcessing';
+import { useRealtimeStatus } from '@/features/realtime/useRealtimeStatus';
+import { useMyTransactions } from '@/features/trading/useTrading';
+import { roleCountsOf, useCountyUsers } from '@/features/users/useUsers';
 import { useProfile } from '@/stores/session';
-import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import { Ionicons } from '@expo/vector-icons';
-import { RoleAccent, type Theme } from '@bura/core';
+import { useThemedStyles } from '@/theme/ThemeProvider';
+import { AccountStatus, RoleAccent, VerificationStatus, type Theme } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
-export default function AdminDashboard() {
-  const theme = useTheme();
+export default function AdminHome() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const profile = useProfile();
   const { t } = useTranslation();
+
   const { data: unreadCount = 0 } = useUnreadCount();
+  const live = useRealtimeStatus() === 'live';
 
-  const { data: county = [] } = useCountyAnimals();
+  const register = useCountyAnimals();
   const { data: users = [] } = useCountyUsers();
-  const stats = useMemo(() => adminFigures(county, roleCountsOf(users)), [county, users]);
+  const { data: sales = [] } = useMyTransactions();
+  const { data: batches = [] } = useMeatBatches();
+  const { data: atFacility = [] } = useAwaitingInspection();
 
-  const roleBreakdown = [
-    { label: 'Farmers', value: stats.farmers, icon: 'leaf', color: theme.colors.actionPrimary },
-    { label: 'Traders', value: stats.traders, icon: 'briefcase', color: theme.colors.accentText },
-    { label: 'Vet officers', value: stats.vetOfficers, icon: 'medkit', color: theme.colors.info },
-    { label: 'Processors', value: stats.processors, icon: 'business', color: theme.colors.processing },
-  ] as const;
+  const county = register.data ?? [];
+  const stats = useMemo(
+    () => adminFigures(county, roleCountsOf(users), { transactions: sales, batches }),
+    [county, users, sales, batches],
+  );
 
-  const maxRole = Math.max(...roleBreakdown.map((r) => r.value), 1);
+  const awaitingVet = useMemo(
+    () =>
+      county.filter(
+        (a) =>
+          a.verificationStatus === VerificationStatus.UNVERIFIED ||
+          a.verificationStatus === VerificationStatus.PENDING,
+      ).length,
+    [county],
+  );
+
+  const suspended = useMemo(
+    () => users.filter((u) => u.status !== AccountStatus.ACTIVE).length,
+    [users],
+  );
 
   return (
     <View style={styles.root}>
@@ -51,64 +71,128 @@ export default function AdminDashboard() {
         name={profile?.fullName ?? ''}
         roleLabel={t('role.admin.title')}
         subtitle="Tana River County"
-        accent={RoleAccent.DEEP}
+        accent={RoleAccent.EARTH}
         unreadCount={unreadCount}
         onPressNotifications={() => router.push('/notifications')}
         onPressProfile={() => router.push('/(admin)/more')}
       />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.stats}>
-          <StatCard
-            label="Total livestock"
-            value={stats.totalLivestock}
-            icon="albums"
-            tone="primary"
-            onPress={() => router.push('/(admin)/livestock')}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={register.isRefetching}
+            onRefresh={() => void register.refetch()}
           />
-          <StatCard
-            label="Verified"
-            value={stats.verifiedLivestock}
-            icon="shield-checkmark"
-            tone="success"
-            hint={`${Math.round((stats.verifiedLivestock / Math.max(stats.totalLivestock, 1)) * 100)}% of the herd`}
-          />
-          <StatCard
-            label="On the market"
-            value={stats.forSale}
-            icon="storefront"
-            tone="info"
-          />
-          <StatCard
-            label="Transactions"
-            value={stats.completedTransactions}
-            icon="cash"
-            tone="default"
-          />
-          <StatCard
-            label="Meat batches"
-            value={stats.meatBatches}
-            icon="cube"
-            tone="earth"
-          />
-          <StatCard
-            label="Flagged"
-            value={stats.flagged}
-            icon="flag"
-            tone="danger"
-            onPress={() => router.push('/(admin)/livestock')}
+        }
+      >
+        <DashboardHero
+          accent={RoleAccent.EARTH}
+          icon="albums"
+          headline={stats.totalLivestock}
+          headlineLabel={
+            stats.totalLivestock === 1 ? 'animal on the register' : 'animals on the register'
+          }
+          caption={
+            stats.totalLivestock === 0
+              ? 'The register is empty. Farmers add their own livestock.'
+              : `${stats.verifiedLivestock} verified · ${stats.forSale} on the market`
+          }
+          live={live}
+          onPress={() => router.push('/(admin)/livestock')}
+          metrics={[
+            {
+              label: 'Accounts',
+              value: stats.totalUsers,
+              onPress: () => router.push('/(admin)/users'),
+            },
+            { label: 'Sales completed', value: stats.completedTransactions },
+            { label: 'Meat batches', value: stats.meatBatches },
+          ]}
+        />
+
+        <AttentionList
+          title="Where the chain has stalled"
+          items={[
+            {
+              key: 'vet',
+              label: 'Animals awaiting a veterinary check',
+              count: awaitingVet,
+              icon: 'hourglass',
+              tone: 'warning',
+              onPress: () => router.push('/(admin)/livestock'),
+            },
+            {
+              key: 'abattoir',
+              label: 'Carcasses awaiting inspection at abattoirs',
+              count: atFacility.length,
+              icon: 'medkit-outline',
+              tone: 'warning',
+              onPress: () => router.push('/(admin)/livestock'),
+            },
+            {
+              key: 'flagged',
+              label: 'Animals flagged and out of the food chain',
+              count: stats.flagged,
+              icon: 'alert-circle',
+              tone: 'danger',
+              onPress: () => router.push('/(admin)/livestock'),
+            },
+            {
+              key: 'suspended',
+              label: 'Accounts suspended or deactivated',
+              count: suspended,
+              icon: 'person-remove',
+              tone: 'danger',
+              onPress: () => router.push('/(admin)/users'),
+            },
+          ]}
+        />
+
+        <View style={styles.actions}>
+          <QuickActions
+            accent={RoleAccent.EARTH}
+            actions={[
+              {
+                key: 'users',
+                label: 'Accounts',
+                icon: 'people',
+                primary: true,
+                onPress: () => router.push('/(admin)/users'),
+              },
+              {
+                key: 'livestock',
+                label: 'Register',
+                icon: 'albums',
+                onPress: () => router.push('/(admin)/livestock'),
+              },
+            ]}
           />
         </View>
 
         <View style={styles.section}>
+          <Text variant="label" color="muted" style={styles.sectionTitle}>
+            Who is on the platform
+          </Text>
+          <View style={styles.stats}>
+            <StatCard label="Farmers" value={stats.farmers} icon="leaf" tone="primary" />
+            <StatCard label="Traders" value={stats.traders} icon="storefront" tone="info" />
+            <StatCard
+              label="Veterinary officers"
+              value={stats.vetOfficers}
+              icon="medkit"
+              tone="success"
+            />
+            <StatCard label="Processors" value={stats.processors} icon="business" tone="earth" />
+          </View>
+        </View>
+
+        <View style={styles.section}>
           <RecentActivity
-            emptyHint="Registrations, inspections and trades across the county will appear here."
+            emptyHint="Everything that happens across the county will appear here."
             onSeeAll={() => router.push('/(admin)/activity')}
           />
-          <Text variant="caption" color="muted" style={styles.auditNote}>
-            The audit log is insert-only. Update and delete are revoked at the database level,
-            so nobody — including an administrator — can rewrite it.
-          </Text>
         </View>
       </ScrollView>
     </View>
@@ -120,26 +204,7 @@ const createStyles = (theme: Theme) =>
     root: { flex: 1, backgroundColor: theme.colors.background },
     content: { padding: theme.screenPadding, paddingBottom: theme.spacing.xxxl },
     stats: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+    actions: { marginTop: theme.spacing.xl },
     section: { marginTop: theme.spacing.xl },
-    breakdown: {
-      padding: theme.spacing.md,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      gap: theme.spacing.sm,
-    },
-    barRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-    barIcon: { width: 20, alignItems: 'center' },
-    barLabel: { width: 78 },
-    barTrack: {
-      flex: 1,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: theme.colors.background,
-      overflow: 'hidden',
-    },
-    barFill: { height: '100%', borderRadius: 3 },
-    barValue: { width: 26, textAlign: 'right' },
-    auditNote: { marginTop: theme.spacing.sm },
+    sectionTitle: { marginBottom: theme.spacing.sm },
   });

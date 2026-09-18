@@ -26,8 +26,9 @@ import { notificationKeys } from '@/features/notifications/useNotifications';
 import { processingKeys } from '@/features/processing/useProcessing';
 import { tradingKeys } from '@/features/trading/useTrading';
 import { useProfile } from '@/stores/session';
+import { setRealtimeStatus } from './useRealtimeStatus';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 /** Which trees a change to each table can affect. */
@@ -54,12 +55,9 @@ const TABLES = Object.keys(AFFECTS);
  */
 const SETTLE_MS = 250;
 
-export type RealtimeStatus = 'connecting' | 'live' | 'offline';
-
-export function useRealtimeSync(): RealtimeStatus {
+export function useRealtimeSync(): void {
   const profile = useProfile();
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState<RealtimeStatus>('connecting');
 
   // Held in refs so the effect below does not re-subscribe when they change.
   const pending = useRef(new Set<string>());
@@ -69,7 +67,7 @@ export function useRealtimeSync(): RealtimeStatus {
     // Nothing to subscribe to when signed out, and the mock adapter has no
     // server to stream from.
     if (profile === null || env.apiAdapter !== ApiAdapterKind.SUPABASE) {
-      setStatus('offline');
+      setRealtimeStatus('offline');
       return;
     }
 
@@ -110,9 +108,9 @@ export function useRealtimeSync(): RealtimeStatus {
     }
 
     channel.subscribe((state) => {
-      if (state === 'SUBSCRIBED') setStatus('live');
-      else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT') setStatus('offline');
-      else if (state === 'CLOSED') setStatus('offline');
+      if (state === 'SUBSCRIBED') setRealtimeStatus('live');
+      else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT') setRealtimeStatus('offline');
+      else if (state === 'CLOSED') setRealtimeStatus('offline');
     });
 
     /*
@@ -134,8 +132,6 @@ export function useRealtimeSync(): RealtimeStatus {
       void supabase.removeChannel(channel);
     };
   }, [profile, queryClient]);
-
-  return status;
 }
 
 /** Invalidate every server-backed tree. Used on resume and on manual refresh. */

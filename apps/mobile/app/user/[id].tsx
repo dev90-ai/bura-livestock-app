@@ -12,7 +12,9 @@
  * moves someone between permission sets and always writes to the audit log.
  */
 
-import { userById } from '@/api/mock/records';
+import { useCountyUsers, useSetAccountStatus } from '@/features/users/useUsers';
+import { useCountyAnimals } from '@/features/livestock/useLivestock';
+import { useMyTransactions } from '@/features/trading/useTrading';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ScreenHeader } from '@/components/ui/ListKit';
@@ -36,7 +38,15 @@ import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-type PendingAction = 'SUSPEND' | 'REACTIVATE' | 'DEACTIVATE' | 'APPROVE' | 'REJECT' | null;
+/**
+ * What an administrator may do to an account.
+ *
+ * Suspension and reactivation only. The county asked for no approval gate on
+ * sign-in, so the document-verification actions that used to live here have
+ * gone: a new user reaches their dashboard the moment they register, and an
+ * administrator intervenes afterwards if there is a reason to.
+ */
+type PendingAction = 'SUSPEND' | 'REACTIVATE' | 'DEACTIVATE' | null;
 
 export default function AdminUserDetail() {
   const theme = useTheme();
@@ -46,11 +56,12 @@ export default function AdminUserDetail() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const user = useMemo(() => userById((id ?? '') as Uuid), [id]);
+  const { data: users = [] } = useCountyUsers();
+  const { data: animals = [] } = useCountyAnimals();
+  const { data: sales = [] } = useMyTransactions();
+  const user = useMemo(() => users.find((u) => u.id === id), [users, id]);
+  const setAccountStatus = useSetAccountStatus();
 
-  /** Local overrides, so an action visibly takes effect during a walkthrough. */
-  const [status, setStatus] = useState<AccountStatus | null>(null);
-  const [verification, setVerification] = useState<VerificationStatus | null>(null);
   const [pending, setPending] = useState<PendingAction>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -73,8 +84,8 @@ export default function AdminUserDetail() {
   const accent = accentColor(spec.accent, theme.colors);
   const tint = accentTint(spec.accent, theme.colors);
 
-  const currentStatus = status ?? user.status;
-  const currentVerification = verification ?? user.verification;
+  const currentStatus = user.status;
+  const currentVerification = user.verification;
   const active = currentStatus === AccountStatus.ACTIVE;
 
   const initials = user.name
@@ -97,34 +108,44 @@ export default function AdminUserDetail() {
         year: 'numeric',
       }),
     ],
-    ['Animals', String(user.animalCount)],
-    ['Transactions', String(user.transactions)],
+    // Counted from the register rather than stored on the profile, so the
+    // figure cannot drift away from the rows it claims to summarise.
+    ['Animals', String(animals.filter((a) => a.ownerId === user.id).length)],
+    [
+      'Transactions',
+      String(sales.filter((tx) => tx.buyerId === user.id || tx.sellerId === user.id).length),
+    ],
   ];
 
   function apply(action: Exclude<PendingAction, null>) {
-    switch (action) {
-      case 'SUSPEND':
-        setStatus(AccountStatus.SUSPENDED);
-        setToast('Account suspended. Written to the audit log.');
-        break;
-      case 'REACTIVATE':
-        setStatus(AccountStatus.ACTIVE);
-        setToast('Account reactivated.');
-        break;
-      case 'DEACTIVATE':
-        setStatus(AccountStatus.DEACTIVATED);
-        setToast('Account deactivated. History preserved.');
-        break;
-      case 'APPROVE':
-        setVerification(VerificationStatus.VERIFIED);
-        setToast('Verification approved. This account can now trade.');
-        break;
-      case 'REJECT':
-        setVerification(VerificationStatus.REJECTED);
-        setToast('Verification rejected.');
-        break;
-    }
+    const next =
+      action === 'SUSPEND'
+        ? AccountStatus.SUSPENDED
+        : action === 'DEACTIVATE'
+          ? AccountStatus.DEACTIVATED
+          : AccountStatus.ACTIVE;
+
+    const reason =
+      action === 'REACTIVATE' ? 'Access restored by the county office' : 'Reviewed by the county office';
+
     setPending(null);
+
+    // The person is told by the backend, which mints the notification in the
+    // same transaction as the change. Nothing here needs to send it.
+    setAccountStatus.mutate(
+      { profileId: (id ?? '') as Uuid, status: next, reason },
+      {
+        onSuccess: () =>
+          setToast(
+            action === 'REACTIVATE'
+              ? 'Account reactivated.'
+              : action === 'SUSPEND'
+                ? 'Account suspended. The user has been told.'
+                : 'Account deactivated. History preserved.',
+          ),
+        onError: (error) => setToast(error.message),
+      },
+    );
   }
 
   return (
@@ -146,7 +167,7 @@ export default function AdminUserDetail() {
               {user.name}
             </Text>
             <Text variant="caption" color="secondary" numberOfLines={1}>
-              {user.subtitle}
+              {user.ward ?? user.phone}
             </Text>
             <View style={styles.pills}>
               <View style={[styles.roleChip, { backgroundColor: tint }]}>
@@ -198,40 +219,6 @@ export default function AdminUserDetail() {
             </View>
           ))}
         </View>
-
-        {currentVerification === VerificationStatus.PENDING && (
-          <>
-            <Text variant="h3" style={styles.sectionTitle}>
-              Verification queue
-            </Text>
-            <View style={styles.card}>
-              <View style={styles.docRow}>
-                <Ionicons name="document-text" size={16} color={theme.colors.info} />
-                <Text variant="bodyMedium" style={styles.docText}>
-                  Business licence, KRA PIN certificate
-                </Text>
-                <Text variant="caption" color="muted">
-                  Submitted
-                </Text>
-              </View>
-              <View style={styles.verifyActions}>
-                <Button
-                  label="Approve"
-                  icon="checkmark"
-                  size="medium"
-                  onPress={() => setPending('APPROVE')}
-                />
-                <Button
-                  label="Reject"
-                  icon="close"
-                  variant="secondary"
-                  size="medium"
-                  onPress={() => setPending('REJECT')}
-                />
-              </View>
-            </View>
-          </>
-        )}
 
         <Text variant="h3" style={styles.sectionTitle}>
           Account actions
@@ -331,18 +318,6 @@ function ConfirmSheet({
       body: `${userName} will regain access with the same role and permissions as before.`,
       label: 'Reactivate',
       danger: false,
-    },
-    APPROVE: {
-      title: 'Approve verification?',
-      body: `${userName} will be able to trade without an offer ceiling. Confirm their documents are genuine before approving.`,
-      label: 'Approve',
-      danger: false,
-    },
-    REJECT: {
-      title: 'Reject verification?',
-      body: `${userName} will be told their documents were not accepted and can submit again.`,
-      label: 'Reject',
-      danger: true,
     },
   };
 

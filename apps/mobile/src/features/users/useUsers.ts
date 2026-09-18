@@ -12,7 +12,7 @@ import { activeAdapter } from '@/api/client';
 import { ApiAdapterKind } from '@/config/env';
 import { USERS as MOCK_USERS } from '@/api/mock/records';
 import { useProfile } from '@/stores/session';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { UserRole, type AccountStatus, type Uuid, type VerificationStatus } from '@bura/core';
 import type { RoleCounts } from '@/features/livestock/dashboardStats';
 
@@ -105,4 +105,35 @@ export function roleCountsOf(users: readonly CountyUser[]): RoleCounts {
     vetOfficers: by(UserRole.VET_OFFICER),
     processors: by(UserRole.PROCESSOR),
   };
+}
+
+/**
+ * Suspend or restore an account.
+ *
+ * Administration here is deliberately narrow: this is the only write an
+ * administrator has. There is no approval gate on sign-in -- a new user reaches
+ * their dashboard immediately -- so this is the county's one lever, used after
+ * the fact and for a reason.
+ *
+ * It goes through `set_account_status`, which refuses anyone who is not an
+ * administrator and refuses an administrator acting on themselves. The last
+ * administrator suspending their own account locks the register and there is
+ * no second door.
+ */
+export function useSetAccountStatus() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, { profileId: Uuid; status: AccountStatus; reason: string | null }>({
+    mutationFn: async ({ profileId, status, reason }) => {
+      const { error } = await supabase.rpc('set_account_status' as never, {
+        p_profile_id: profileId,
+        p_status: status,
+        p_reason: reason,
+      } as never);
+      if (error !== null) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
 }

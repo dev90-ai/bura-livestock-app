@@ -1,47 +1,71 @@
 /**
  * Farmer home.
  *
- * Stats first, then the two actions a farmer actually starts from — register an
- * animal and scan a tag — then recent activity. Figures are derived from the
- * seeded herd, so the numbers agree with the lists behind them.
+ * Restructured from a grid of six equal cards into a hierarchy: the herd
+ * first, then whatever is actually waiting on this farmer, then the two acts
+ * they start from, then the detail.
+ *
+ * The old layout gave "Sold: 0" the same weight as "3 offers waiting on you",
+ * which is how a farmer misses a sale. Anything outstanding is now a row with
+ * a number and a way in, and the block is absent when there is nothing to do.
  */
 
-import { farmerActivity } from '@/api/mock/db';
-import { useMyAnimals } from '@/features/livestock/useLivestock';
-import { farmerFigures } from '@/features/livestock/dashboardStats';
-import { useDemoOwnerId } from '@/api/mock/identity';
-import { QuickActions, SectionHeader } from '@/components/dashboard/Section';
+import { AttentionList } from '@/components/dashboard/AttentionList';
+import { DashboardHero } from '@/components/dashboard/DashboardHero';
+import { QuickActions } from '@/components/dashboard/Section';
 import { RecentActivity } from '@/components/dashboard/RecentActivity';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
-import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
+import { farmerFigures } from '@/features/livestock/dashboardStats';
+import { useMyAnimals } from '@/features/livestock/useLivestock';
+import { useUnreadCount } from '@/features/notifications/useNotifications';
+import { useRealtimeStatus } from '@/features/realtime/useRealtimeStatus';
+import { useMyTransactions, useOffersToAnswer } from '@/features/trading/useTrading';
 import { useProfile } from '@/stores/session';
 import { useThemedStyles } from '@/theme/ThemeProvider';
-import { RoleAccent, type Theme, type Uuid } from '@bura/core';
+import { RoleAccent, type Theme } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 export default function FarmerHome() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const profile = useProfile();
   const { t } = useTranslation();
-  const { data: unreadCount = 0 } = useUnreadCount();
 
-  const ownerId = useDemoOwnerId();
-  const { data: herd = [] } = useMyAnimals();
-  const stats = useMemo(() => farmerFigures(herd), [herd]);
-  const activity = useMemo(() => farmerActivity(ownerId), [ownerId]);
+  const { data: unreadCount = 0 } = useUnreadCount();
+  const live = useRealtimeStatus() === 'live';
+
+  const herd = useMyAnimals();
+  const { data: offers = [] } = useOffersToAnswer();
+  const { data: sales = [] } = useMyTransactions();
+
+  const rows = herd.data ?? [];
+  const stats = useMemo(
+    () => farmerFigures(rows, { offers, transactions: sales, viewerId: profile?.id ?? null }),
+    [rows, offers, sales, profile?.id],
+  );
+
+  // Sales this farmer still has to act on: say you were paid, then hand over.
+  const awaitingMe = useMemo(
+    () =>
+      sales.filter(
+        (s) =>
+          s.sellerId === profile?.id &&
+          (s.status === 'OFFER_ACCEPTED' || s.status === 'PAYMENT_CONFIRMED'),
+      ).length,
+    [sales, profile?.id],
+  );
 
   return (
     <View style={styles.root}>
       <RoleHeader
         name={profile?.fullName ?? ''}
         roleLabel={t('role.farmer.title')}
-        subtitle={`${profile?.locationPath?.ward ?? ''} ward · ${stats.total} animals`}
+        subtitle={`${profile?.locationPath?.ward ?? ''} ward`}
         accent={RoleAccent.PRIMARY}
         unreadCount={unreadCount}
         onPressNotifications={() => router.push('/notifications')}
@@ -51,44 +75,65 @@ export default function FarmerHome() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={herd.isRefetching} onRefresh={() => void herd.refetch()} />
+        }
       >
-        <View style={styles.stats}>
-          <StatCard
-            label="My livestock"
-            value={stats.total}
-            icon="albums"
-            tone="primary"
-            onPress={() => router.push('/(farmer)/livestock')}
-          />
-          <StatCard
-            label="For sale"
-            value={stats.forSale}
-            icon="pricetag"
-            tone="info"
-            onPress={() => router.push('/(farmer)/marketplace')}
-          />
-          <StatCard
-            label="Verified"
-            value={stats.verified}
-            icon="shield-checkmark"
-            tone="success"
-            hint={`${stats.total - stats.verified} not yet verified`}
-          />
-          <StatCard
-            label="Pending offers"
-            value={stats.pendingOffers}
-            icon="chatbubble-ellipses"
-            tone="warning"
-            onPress={() => router.push('/(farmer)/sales')}
-          />
-          <StatCard
-            label="Awaiting vet check"
-            value={stats.pendingVetChecks}
-            icon="hourglass"
-            tone="warning"
-          />
-          <StatCard label="Sold" value={stats.sold} icon="checkmark-done" tone="default" />
-        </View>
+        <DashboardHero
+          accent={RoleAccent.PRIMARY}
+          icon="albums"
+          headline={stats.total}
+          headlineLabel={stats.total === 1 ? 'animal in your herd' : 'animals in your herd'}
+          caption={
+            stats.total === 0
+              ? 'Register your first animal to begin.'
+              : `${stats.verified} verified · ${stats.pendingVetChecks} awaiting a vet`
+          }
+          live={live}
+          onPress={() => router.push('/(farmer)/livestock')}
+          metrics={[
+            { label: 'For sale', value: stats.forSale, onPress: () => router.push('/(farmer)/marketplace') },
+            { label: 'Sold', value: stats.sold },
+            { label: 'Offers', value: stats.pendingOffers, onPress: () => router.push('/(farmer)/sales') },
+          ]}
+        />
+
+        <AttentionList
+          items={[
+            {
+              key: 'offers',
+              label: 'Offers waiting on your reply',
+              count: stats.pendingOffers,
+              icon: 'chatbubble-ellipses',
+              tone: 'info',
+              onPress: () => router.push('/(farmer)/sales'),
+            },
+            {
+              key: 'sales',
+              label: 'Sales waiting on you to finish',
+              count: awaitingMe,
+              icon: 'cash-outline',
+              tone: 'success',
+              onPress: () => router.push('/(farmer)/sales'),
+            },
+            {
+              key: 'vet',
+              label: 'Animals awaiting a veterinary check',
+              count: stats.pendingVetChecks,
+              icon: 'hourglass',
+              tone: 'warning',
+              onPress: () => router.push('/(farmer)/livestock'),
+            },
+            {
+              key: 'flagged',
+              label: 'Animals flagged by a veterinary officer',
+              count: stats.flagged,
+              icon: 'alert-circle',
+              tone: 'danger',
+              onPress: () => router.push('/(farmer)/livestock'),
+            },
+          ]}
+        />
 
         <View style={styles.actions}>
           <QuickActions
@@ -115,7 +160,7 @@ export default function FarmerHome() {
           <View style={styles.earnings}>
             <View>
               <Text variant="caption" color="secondary">
-                Earnings this month
+                Earned this month
               </Text>
               <Text variant="numericLarge" color="success" tabular>
                 KSh {stats.earningsThisMonth.toLocaleString()}
@@ -126,6 +171,28 @@ export default function FarmerHome() {
             </Text>
           </View>
         )}
+
+        <View style={styles.section}>
+          <Text variant="label" color="muted" style={styles.sectionTitle}>
+            Your herd
+          </Text>
+          <View style={styles.stats}>
+            <StatCard
+              label="Verified"
+              value={stats.verified}
+              icon="shield-checkmark"
+              tone="success"
+              hint={`${stats.pendingVetChecks} not yet verified`}
+            />
+            <StatCard
+              label="On the market"
+              value={stats.forSale}
+              icon="pricetag"
+              tone="info"
+              onPress={() => router.push('/(farmer)/marketplace')}
+            />
+          </View>
+        </View>
 
         <View style={styles.section}>
           <RecentActivity
@@ -150,7 +217,7 @@ const createStyles = (theme: Theme) =>
       flexWrap: 'wrap',
       gap: theme.spacing.sm,
     },
-    actions: { marginTop: theme.spacing.lg },
+    actions: { marginTop: theme.spacing.xl },
     earnings: {
       flexDirection: 'row',
       alignItems: 'flex-end',
@@ -161,11 +228,5 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.successTint,
     },
     section: { marginTop: theme.spacing.xl },
-    emptyFeed: {
-      padding: theme.spacing.lg,
-      borderRadius: theme.radius.lg,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: theme.colors.border,
-    },
+    sectionTitle: { marginBottom: theme.spacing.sm },
   });

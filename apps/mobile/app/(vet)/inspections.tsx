@@ -7,6 +7,8 @@
  */
 
 import { useCountyAnimals } from '@/features/livestock/useLivestock';
+import { AbattoirQueue } from '@/components/vet/AbattoirQueue';
+import { useAwaitingInspection } from '@/features/processing/useProcessing';
 import type { LivestockRow } from '@/api/livestock';
 import { AnimalStatus, VerificationStatus } from '@bura/core';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -21,11 +23,23 @@ import { FlatList, StyleSheet, View } from 'react-native';
 
 type Filter = 'REQUESTED' | 'SCHEDULED' | 'COMPLETED' | 'REJECTED';
 
+/**
+ * Two kinds of inspection, one officer.
+ *
+ * Farm verification is what lets an animal be sold; meat inspection is what
+ * lets a carcass be eaten. They are the same duty at two ends of the chain, so
+ * they share a screen rather than hiding one of them in a tab the officer has
+ * to remember exists.
+ */
+type Mode = 'FARM' | 'ABATTOIR';
+
 export default function VetInspections() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
 
   const { data: animals = [] } = useCountyAnimals();
+  const { data: atFacility = [] } = useAwaitingInspection();
+  const [mode, setMode] = useState<Mode>('FARM');
 
   /**
    * The queue, derived from each animal's own state.
@@ -74,9 +88,24 @@ export default function VetInspections() {
     <View style={styles.root}>
       <ScreenHeader
         title="Inspections"
-        subtitle={`${counts.REQUESTED} waiting on you`}
+        subtitle={`${counts.REQUESTED + atFacility.length} waiting on you`}
       />
 
+      <View style={styles.controls}>
+        <FilterChips
+          selected={mode}
+          onSelect={setMode}
+          options={[
+            { value: 'FARM', label: 'On the farm', count: counts.REQUESTED },
+            { value: 'ABATTOIR', label: 'At the abattoir', count: atFacility.length },
+          ]}
+        />
+      </View>
+
+      {mode === 'ABATTOIR' ? (
+        <AbattoirQueue records={atFacility} />
+      ) : (
+      <>
       <View style={styles.controls}>
         <SearchBar
           value={query}
@@ -122,6 +151,8 @@ export default function VetInspections() {
           ) : null
         }
       />
+      </>
+      )}
     </View>
   );
 
