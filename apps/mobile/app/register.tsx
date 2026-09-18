@@ -11,7 +11,7 @@
  * server-side of the API boundary, so the client never invents an identity.
  */
 
-import { BREEDS, SPECIES, SPECIES_BY_KEY, WARDS } from '@/api/mock/seed/index';
+import { useReference } from '@/features/reference/useReference';
 import { useRegisterAnimal } from '@/features/livestock/useLivestock';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -25,6 +25,7 @@ import { AnimalSex, buildQrPayload, type Theme, type Uuid } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -60,13 +61,21 @@ export default function RegisterAnimal() {
   const [createdCode, setCreatedCode] = useState<string | null>(null);
   const register = useRegisterAnimal();
 
+  // Species, breeds and wards come from the database. The app used to offer
+  // them from a local fixture whose ids were invented, and registration failed
+  // the moment one of those reached Postgres.
+  const { data: reference, isLoading: referenceLoading } = useReference();
+  const SPECIES = reference?.species ?? [];
+  const BREEDS = reference?.breeds ?? [];
+  const WARDS = reference?.wards ?? [];
+
   const species = useMemo(
     () => SPECIES.find((s) => s.key === speciesKey) ?? null,
-    [speciesKey],
+    [SPECIES, speciesKey],
   );
   const breeds = useMemo(
     () => (species === null ? [] : BREEDS.filter((b) => b.speciesId === species.id)),
-    [species],
+    [BREEDS, species],
   );
 
   const ageValid = ageMonths !== '' && Number(ageMonths) > 0 && Number(ageMonths) < 400;
@@ -99,7 +108,7 @@ export default function RegisterAnimal() {
     // choose either could clone an ear tag already in the field.
     register.mutate(
       {
-        speciesId: (SPECIES_BY_KEY[speciesKey as string]?.id ?? '') as Uuid,
+        speciesId: (species?.id ?? '') as Uuid,
         breedId: (breedId as Uuid | null) ?? null,
         sex: sex as AnimalSex,
         estimatedAgeMonths: Number(ageMonths),
@@ -214,7 +223,19 @@ export default function RegisterAnimal() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {step === 'SPECIES' && (
+        {/* Species and wards come from the database now, so there is a moment
+            before there is anything to choose from. An empty grid would read as
+            "this app is broken" rather than "still loading". */}
+        {referenceLoading && SPECIES.length === 0 && (
+          <View style={styles.loadingReference}>
+            <ActivityIndicator color={theme.colors.actionPrimary} />
+            <Text variant="caption" color="secondary">
+              Loading species and wards…
+            </Text>
+          </View>
+        )}
+
+        {step === 'SPECIES' && SPECIES.length > 0 && (
           <>
             <Text variant="h3" style={styles.question}>
               What kind of animal is it?
@@ -227,7 +248,7 @@ export default function RegisterAnimal() {
                     key={s.id}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: active }}
-                    accessibilityLabel={s.nameEn}
+                    accessibilityLabel={s.name}
                     onPress={() => {
                       setSpeciesKey(s.key);
                       setBreedId(null);
@@ -255,7 +276,7 @@ export default function RegisterAnimal() {
                           : theme.colors.textPrimary,
                       }}
                     >
-                      {s.nameEn}
+                      {s.name}
                     </Text>
                   </Pressable>
                 );
@@ -520,6 +541,11 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.surface,
     },
     footerError: { marginBottom: theme.spacing.sm },
+    loadingReference: {
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+      paddingVertical: theme.spacing.xxl,
+    },
     doneContent: { padding: theme.screenPadding, alignItems: 'center' },
     doneIcon: {
       width: 60,
