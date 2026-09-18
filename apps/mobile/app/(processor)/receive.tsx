@@ -17,7 +17,11 @@ import { ScreenHeader } from '@/components/ui/ListKit';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
 import { useMyAnimals } from '@/features/livestock/useLivestock';
-import { nextStepFor, useMyTransactions } from '@/features/trading/useTrading';
+import {
+  nextStepFor,
+  useConfirmReceipt,
+  useMyTransactions,
+} from '@/features/trading/useTrading';
 import { useProfile } from '@/stores/session';
 import { useProcessingRecords, useReceiveAnimal } from '@/features/processing/useProcessing';
 import { useThemedStyles } from '@/theme/ThemeProvider';
@@ -41,6 +45,7 @@ export default function ProcessorReceive() {
   const { data: records = [] } = useProcessingRecords();
   const { data: sales = [] } = useMyTransactions();
   const receive = useReceiveAnimal();
+  const confirmReceipt = useConfirmReceipt();
 
   /*
    * Bought, but not yet in your hands.
@@ -123,15 +128,43 @@ export default function ProcessorReceive() {
                     </Text>
                   </View>
                 </View>
-                <Text
-                  variant="caption"
-                  color={step.actor === 'you' ? 'primary' : 'warning'}
-                  style={styles.action}
-                >
-                  {step.actor === 'you'
-                    ? `Your move: ${step.label}`
-                    : `Waiting: ${step.label}`}
-                </Text>
+                {step.action === 'CONFIRM_RECEIPT' ? (
+                  <Button
+                    label="Confirm the animal has arrived"
+                    size="medium"
+                    icon="checkmark-circle-outline"
+                    variant="processing"
+                    disabled={confirmReceipt.isPending}
+                    onPress={() =>
+                      Alert.alert(
+                        'Confirm the animal has arrived?',
+                        `Only do this once ${sale.animalCode} is physically at your facility. It closes the sale, and the animal then appears below to book in.`,
+                        [
+                          { text: 'Not yet', style: 'cancel' },
+                          {
+                            text: 'It has arrived',
+                            onPress: () =>
+                              confirmReceipt.mutate(sale.id, {
+                                onError: (error) =>
+                                  Alert.alert('Could not confirm it', error.message),
+                              }),
+                          },
+                        ],
+                      )
+                    }
+                    style={styles.action}
+                  />
+                ) : (
+                  <Text
+                    variant="caption"
+                    color={step.actor === 'you' ? 'primary' : 'warning'}
+                    style={styles.action}
+                  >
+                    {step.actor === 'you'
+                      ? `Your move: ${step.label}`
+                      : `Waiting for ${step.label}`}
+                  </Text>
+                )}
               </Card>
             );
           })}

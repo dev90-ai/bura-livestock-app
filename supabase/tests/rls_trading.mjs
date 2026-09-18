@@ -242,6 +242,35 @@ console.log('\npayment and handover\n');
   check('the buyer can now see it in their own herd', (data ?? []).length === 1);
 }
 
+console.log('\nthe buyer acknowledges it arrived\n');
+
+{
+  const { data } = await admin.from('transactions').select('status').eq('id', sale.id).single();
+  check('handing over does not close the sale on the seller word alone',
+    data?.status === 'OWNERSHIP_TRANSFERRED', data?.status);
+}
+
+{
+  const { error } = await farmer.sb.rpc('confirm_receipt', { p_transaction_id: sale.id });
+  check('the seller cannot confirm receipt for the buyer', error !== null, error?.message);
+}
+
+{
+  const { error } = await trader.sb.rpc('confirm_receipt', { p_transaction_id: sale.id });
+  check('the buyer confirms they received it', error === null, error?.message);
+
+  const { data } = await admin.from('transactions').select('status, completed_at')
+    .eq('id', sale.id).single();
+  check('which closes the sale', data?.status === 'COMPLETED', data?.status);
+  check('with a completion time', data?.completed_at !== null);
+}
+
+{
+  // Idempotent: a buyer tapping twice on a slow connection must not error.
+  const { error } = await trader.sb.rpc('confirm_receipt', { p_transaction_id: sale.id });
+  check('confirming twice is harmless', error === null, error?.message);
+}
+
 console.log('\nthe trail records the whole sale\n');
 
 {

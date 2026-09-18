@@ -86,4 +86,8 @@ export class MockTradingApi implements TradingApi {
   async transferOwnership(): Promise<TransactionRow> {
     forbid('Transferring ownership needs the live service.');
   }
+
+  async confirmReceipt(): Promise<TransactionRow> {
+    forbid('Confirming receipt needs the live service.');
+  }
 }

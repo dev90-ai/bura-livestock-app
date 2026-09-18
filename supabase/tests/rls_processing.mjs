@@ -86,6 +86,7 @@ async function animalOwnedByProcessor(price) {
   const { data: sale } = await admin.from('transactions').select('id').eq('animal_id', animal.id).single();
   await farmer.sb.rpc('confirm_payment', { p_transaction_id: sale.id });
   await farmer.sb.rpc('transfer_ownership', { p_transaction_id: sale.id });
+  await processor.sb.rpc('confirm_receipt', { p_transaction_id: sale.id });
   return animal;
 }
 

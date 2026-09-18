@@ -102,6 +102,10 @@ async function sell(seller, buyer, animalId, price) {
 
   await seller.sb.rpc('confirm_payment', { p_transaction_id: sale.id });
   await seller.sb.rpc('transfer_ownership', { p_transaction_id: sale.id });
+  // Handover is two-sided now: the seller releases, the buyer acknowledges.
+  // Until the buyer confirms, the sale is still live and the animal cannot be
+  // listed again — which is the point of the second step.
+  await buyer.sb.rpc('confirm_receipt', { p_transaction_id: sale.id });
   return sale.id;
 }
 

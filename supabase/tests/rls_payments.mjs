@@ -222,6 +222,12 @@ console.log('\nthe handover still follows payment\n');
   const { error } = await farmer.sb.rpc('transfer_ownership', { p_transaction_id: first.sale.id });
   check('the seller can now hand the animal over', error === null, error?.message);
 
+  const { error: receiptError } = await trader.sb.rpc('confirm_receipt', {
+    p_transaction_id: first.sale.id,
+  });
+  check('and the buyer closes the sale by confirming receipt', receiptError === null,
+    receiptError?.message);
+
   const { data } = await admin.from('animals').select('owner_id').eq('id', first.animal.id).single();
   check('the buyer owns it', data?.owner_id === trader.id);
 }

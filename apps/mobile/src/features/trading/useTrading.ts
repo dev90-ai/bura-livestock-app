@@ -119,6 +119,14 @@ export function useConfirmPayment() {
   });
 }
 
+export function useConfirmReceipt() {
+  const refresh = useRefreshAll();
+  return useMutation<TransactionRow, Error, Uuid>({
+    mutationFn: (transactionId) => api.trading.confirmReceipt(transactionId),
+    onSuccess: refresh,
+  });
+}
+
 export function useTransferOwnership() {
   const refresh = useRefreshAll();
   return useMutation<TransactionRow, Error, Uuid>({
@@ -141,7 +149,7 @@ export function nextStepFor(
 ): {
   label: string;
   actor: 'you' | 'them';
-  action: 'PAY' | 'CONFIRM_PAYMENT' | 'TRANSFER' | 'NONE';
+  action: 'PAY' | 'CONFIRM_PAYMENT' | 'TRANSFER' | 'CONFIRM_RECEIPT' | 'NONE';
 } {
   const isSeller = transaction.sellerId === viewerId;
 
@@ -156,7 +164,12 @@ export function nextStepFor(
     case 'PAYMENT_CONFIRMED':
       return isSeller
         ? { label: 'Hand the animal over', actor: 'you', action: 'TRANSFER' }
-        : { label: 'Waiting for the seller to hand over', actor: 'them', action: 'NONE' };
+        : { label: 'the seller to hand it over', actor: 'them', action: 'NONE' };
+    // Released by the seller, not yet acknowledged by the buyer.
+    case 'OWNERSHIP_TRANSFERRED':
+      return isSeller
+        ? { label: 'the buyer to confirm they received it', actor: 'them', action: 'NONE' }
+        : { label: 'Confirm you have received it', actor: 'you', action: 'CONFIRM_RECEIPT' };
     case 'COMPLETED':
       return { label: 'Complete', actor: 'them', action: 'NONE' };
     default:

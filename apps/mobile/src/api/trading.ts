@@ -119,4 +119,12 @@ export interface TradingApi {
 
   /** The seller's act, and only once payment is confirmed. */
   transferOwnership(transactionId: Uuid): Promise<TransactionRow>;
+
+  /**
+   * The buyer's act: the animal reached them.
+   *
+   * Closes the sale. Kept separate from the handover so that releasing an
+   * animal is not the same thing as somebody agreeing they got it.
+   */
+  confirmReceipt(transactionId: Uuid): Promise<TransactionRow>;
 }

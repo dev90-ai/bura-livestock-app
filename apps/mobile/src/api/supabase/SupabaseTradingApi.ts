@@ -267,6 +267,10 @@ export class SupabaseTradingApi implements TradingApi {
     return this.advance('transfer_ownership', transactionId);
   }
 
+  async confirmReceipt(transactionId: Uuid): Promise<TransactionRow> {
+    return this.advance('confirm_receipt', transactionId);
+  }
+
   private async advance(fn: string, transactionId: Uuid): Promise<TransactionRow> {
     const { data, error } = await db.rpc(fn, { p_transaction_id: transactionId });
     if (error !== null) throw translate(error);

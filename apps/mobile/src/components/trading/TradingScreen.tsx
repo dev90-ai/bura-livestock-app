@@ -26,6 +26,7 @@ import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
 import {
   nextStepFor,
+  useConfirmReceipt,
   useMyOffers,
   useMyTransactions,
   useRespondToOffer,
@@ -65,6 +66,7 @@ export function TradingScreen({ marketRoute }: TradingScreenProps) {
 
   const respond = useRespondToOffer();
   const withdraw = useWithdrawOffer();
+  const confirmReceipt = useConfirmReceipt();
 
   const myOffers = offers.data ?? [];
   const myPurchases = useMemo(
@@ -178,7 +180,21 @@ export function TradingScreen({ marketRoute }: TradingScreenProps) {
             <PurchaseCard
               sale={item}
               viewerId={profile?.id ?? null}
+              busy={confirmReceipt.isPending}
               onPay={() => setPaying(item)}
+              onConfirmReceipt={() =>
+                Alert.alert(
+                  'Confirm you have the animal?',
+                  `Only do this once ${item.animalCode} is physically with you. It closes the sale.`,
+                  [
+                    { text: 'Not yet', style: 'cancel' },
+                    {
+                      text: 'I have it',
+                      onPress: () => confirmReceipt.mutate(item.id, { onError: fail }),
+                    },
+                  ],
+                )
+              }
               onPress={() => router.push(`/animal/${item.animalCode}`)}
             />
           )}
@@ -242,12 +258,16 @@ export function TradingScreen({ marketRoute }: TradingScreenProps) {
 function PurchaseCard({
   sale,
   viewerId,
+  busy,
   onPay,
+  onConfirmReceipt,
   onPress,
 }: {
   sale: TransactionRow;
   viewerId: string | null;
+  busy: boolean;
   onPay: () => void;
+  onConfirmReceipt: () => void;
   onPress: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
@@ -280,10 +300,19 @@ function PurchaseCard({
           onPress={onPay}
           style={styles.step}
         />
+      ) : step.action === 'CONFIRM_RECEIPT' ? (
+        <Button
+          label="Confirm I have received it"
+          size="medium"
+          icon="checkmark-circle-outline"
+          onPress={onConfirmReceipt}
+          disabled={busy}
+          style={styles.step}
+        />
       ) : (
         <View style={styles.step}>
           <Text variant="caption" color={step.actor === 'you' ? 'primary' : 'muted'}>
-            {step.actor === 'you' ? 'Your move: ' : 'Next: '}
+            {step.actor === 'you' ? 'Your move: ' : 'Waiting for '}
             {step.label}
           </Text>
         </View>
