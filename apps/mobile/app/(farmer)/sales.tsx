@@ -1,31 +1,44 @@
 /**
- * Farmer — offers and sales.
+ * Farmer — offers received and sales in progress.
  *
- * Offers first: an unanswered offer is money waiting on a decision, and it is
- * the single most time-sensitive thing in a farmer's day here.
+ * The seller's half of the trade, mirroring the trader's screen. A farmer
+ * arrives here because somebody has offered money for an animal, so the offers
+ * awaiting a reply come first and everything else is secondary.
+ *
+ * The two acts that finish a sale live here too: saying the money arrived, and
+ * handing the animal over. Both are the seller's, and in that order, because
+ * cash on collection means the platform never sees the payment itself.
  */
 
-import { useDemoOwnerId } from '@/api/mock/identity';
-import { offersFor, salesOf } from '@/api/mock/records';
+import { AmountDialog } from '@/components/trading/AmountDialog';
+import { OfferCard } from '@/components/trading/OfferCard';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader } from '@/components/ui/ListKit';
-import { RecordRow } from '@/components/ui/RecordRow';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
+import {
+  nextStepFor,
+  useConfirmPayment,
+  useMyTransactions,
+  useOffersToAnswer,
+  useRespondToOffer,
+  useTransferOwnership,
+} from '@/features/trading/useTrading';
 import { useProfile } from '@/stores/session';
 import { useThemedStyles } from '@/theme/ThemeProvider';
+import type { OfferRow, TransactionRow } from '@/api/trading';
 import {
-  OFFER_STATUS_PRESENTATION,
   TRANSACTION_STATUS_PRESENTATION,
-  TransactionStatus,
+  type TransactionStatus,
   type Theme,
-  type Uuid,
 } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
-type Tab = 'OFFERS' | 'IN_PROGRESS' | 'COMPLETED';
+type Tab = 'OFFERS' | 'SALES';
 
 export default function FarmerSales() {
   const styles = useThemedStyles(createStyles);
@@ -33,30 +46,58 @@ export default function FarmerSales() {
   const profile = useProfile();
 
   const [tab, setTab] = useState<Tab>('OFFERS');
-  const ownerId = useDemoOwnerId();
+  const [countering, setCountering] = useState<OfferRow | null>(null);
 
-  const offers = useMemo(() => offersFor(ownerId), [ownerId]);
-  const sales = useMemo(() => salesOf(ownerId), [ownerId]);
+  const offers = useOffersToAnswer();
+  const sales = useMyTransactions();
 
-  const inProgress = useMemo(
-    () => sales.filter((s) => s.status !== TransactionStatus.COMPLETED),
-    [sales],
-  );
-  const completed = useMemo(
-    () => sales.filter((s) => s.status === TransactionStatus.COMPLETED),
-    [sales],
+  const respond = useRespondToOffer();
+  const confirmPayment = useConfirmPayment();
+  const transfer = useTransferOwnership();
+
+  const toAnswer = offers.data ?? [];
+  const mySales = useMemo(
+    () => (sales.data ?? []).filter((t) => t.sellerId === profile?.id),
+    [sales.data, profile?.id],
   );
 
-  const earned = useMemo(
-    () => completed.reduce((sum, s) => sum + s.amount, 0),
-    [completed],
-  );
+  const busy = respond.isPending || confirmPayment.isPending || transfer.isPending;
+
+  const fail = (error: unknown) => {
+    Alert.alert('Could not do that', error instanceof Error ? error.message : String(error));
+  };
+
+  const answer = (offer: OfferRow, action: 'ACCEPT' | 'REJECT') => {
+    const verb = action === 'ACCEPT' ? 'Accept' : 'Reject';
+    Alert.alert(
+      `${verb} this offer?`,
+      action === 'ACCEPT'
+        ? `You will be agreeing to sell ${offer.animalCode} for KSh ${offer.amount.toLocaleString()}. Any other offer on this animal is cancelled.`
+        : `The offer of KSh ${offer.amount.toLocaleString()} on ${offer.animalCode} will be turned down.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: verb,
+          style: action === 'REJECT' ? 'destructive' : 'default',
+          onPress: () =>
+            respond.mutate(
+              { offerId: offer.id, action, amount: null, message: null },
+              { onError: fail },
+            ),
+        },
+      ],
+    );
+  };
 
   return (
     <View style={styles.root}>
       <ScreenHeader
         title="Sales"
-        subtitle={`${offers.length} offers waiting · KSh ${earned.toLocaleString()} earned`}
+        subtitle={
+          toAnswer.length === 0
+            ? 'No offers waiting on you'
+            : `${toAnswer.length} offer${toAnswer.length === 1 ? '' : 's'} waiting on you`
+        }
       />
 
       <View style={styles.controls}>
@@ -64,113 +105,191 @@ export default function FarmerSales() {
           selected={tab}
           onSelect={setTab}
           options={[
-            { value: 'OFFERS', label: 'Offers', count: offers.length },
-            { value: 'IN_PROGRESS', label: 'In progress', count: inProgress.length },
-            { value: 'COMPLETED', label: 'Completed', count: completed.length },
+            { value: 'OFFERS', label: 'Offers', count: toAnswer.length },
+            { value: 'SALES', label: 'Sales', count: mySales.length },
           ]}
         />
       </View>
 
-      {tab === 'OFFERS' && (
+      {tab === 'OFFERS' ? (
         <FlatList
-          data={offers}
+          data={toAnswer}
           keyExtractor={(o) => o.id}
+          contentContainerStyle={toAnswer.length === 0 ? styles.emptyWrap : styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={offers.isRefetching}
+              onRefresh={() => void offers.refetch()}
+            />
+          }
           renderItem={({ item }) => (
-            <RecordRow
-              title={item.animal.code}
-              subtitle={`${item.animal.breedName ?? ''} · from ${item.buyerName}`}
-              meta={`You asked KSh ${item.askingPrice.toLocaleString()} · ${item.whenLabel}`}
-              icon="chatbubble-ellipses"
-              tone="warning"
-              value={`KSh ${item.amount.toLocaleString()}`}
-              valueCaption="offered"
-              badge={
-                <StatusPill
-                  presentation={OFFER_STATUS_PRESENTATION[item.status]}
-                  size="small"
-                />
-              }
-              onPress={() => router.push(`/animal/${item.animal.code}`)}
+            <OfferCard
+              offer={item}
+              viewerId={profile?.id ?? null}
+              busy={busy}
+              onAccept={(o) => answer(o, 'ACCEPT')}
+              onReject={(o) => answer(o, 'REJECT')}
+              onCounter={setCountering}
+              onPress={(o) => router.push(`/animal/${o.animalCode}`)}
             />
           )}
-          contentContainerStyle={offers.length === 0 ? styles.emptyWrap : undefined}
           ListEmptyComponent={
             <EmptyState
-              icon="chatbubble-ellipses-outline"
+              icon="mail-open-outline"
               title="No offers yet"
-              description="When a buyer makes an offer on one of your listed animals, it appears here for you to accept, counter or reject."
-              actionLabel="See my listings"
-              onAction={() => router.push('/(farmer)/marketplace')}
+              description="List a verified animal on the marketplace and traders will be able to make you an offer. Offers appear here the moment they arrive."
+              actionLabel="See my livestock"
+              onAction={() => router.push('/(farmer)/livestock')}
             />
           }
         />
-      )}
-
-      {tab === 'IN_PROGRESS' && (
+      ) : (
         <FlatList
-          data={inProgress}
-          keyExtractor={(s) => s.id}
+          data={mySales}
+          keyExtractor={(t) => t.id}
+          contentContainerStyle={mySales.length === 0 ? styles.emptyWrap : styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={sales.isRefetching}
+              onRefresh={() => void sales.refetch()}
+            />
+          }
           renderItem={({ item }) => (
-            <RecordRow
-              title={item.animal.code}
-              subtitle={`${item.animal.breedName ?? ''} · to ${item.counterpartyName}`}
-              meta={item.whenLabel}
-              icon={item.status === TransactionStatus.IN_TRANSIT ? 'navigate' : 'business'}
-              tone={item.status === TransactionStatus.IN_TRANSIT ? 'info' : 'earth'}
-              value={`KSh ${item.amount.toLocaleString()}`}
-              badge={
-                <StatusPill
-                  presentation={TRANSACTION_STATUS_PRESENTATION[item.status]}
-                  size="small"
-                />
+            <SaleCard
+              sale={item}
+              viewerId={profile?.id ?? null}
+              busy={busy}
+              onConfirmPayment={() =>
+                Alert.alert(
+                  'Confirm you have been paid',
+                  `Only do this once you have received KSh ${item.agreedPrice.toLocaleString()} for ${item.animalCode}. It cannot be undone.`,
+                  [
+                    { text: 'Not yet', style: 'cancel' },
+                    {
+                      text: 'I have been paid',
+                      onPress: () => confirmPayment.mutate(item.id, { onError: fail }),
+                    },
+                  ],
+                )
               }
-              onPress={() => router.push(`/animal/${item.animal.code}`)}
+              onTransfer={() =>
+                Alert.alert(
+                  'Hand the animal over?',
+                  `${item.animalCode} will be transferred to ${item.buyerName ?? 'the buyer'} and will no longer be in your herd.`,
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Hand over',
+                      onPress: () => transfer.mutate(item.id, { onError: fail }),
+                    },
+                  ],
+                )
+              }
+              onPress={() => router.push(`/animal/${item.animalCode}`)}
             />
           )}
-          contentContainerStyle={inProgress.length === 0 ? styles.emptyWrap : undefined}
-          ListEmptyComponent={
-            <EmptyState
-              icon="hourglass-outline"
-              title="Nothing in progress"
-              description="Sales awaiting payment, collection or delivery appear here."
-            />
-          }
-        />
-      )}
-
-      {tab === 'COMPLETED' && (
-        <FlatList
-          data={completed}
-          keyExtractor={(s) => s.id}
-          renderItem={({ item }) => (
-            <RecordRow
-              title={item.animal.code}
-              subtitle={`${item.animal.breedName ?? ''} · to ${item.counterpartyName}`}
-              meta={item.whenLabel}
-              icon="cash"
-              tone="success"
-              value={`KSh ${item.amount.toLocaleString()}`}
-              onPress={() => router.push(`/animal/${item.animal.code}`)}
-            />
-          )}
-          ListFooterComponent={
-            completed.length > 0 ? (
-              <Text variant="caption" color="muted" align="center" style={styles.footer}>
-                KSh {earned.toLocaleString()} across {completed.length} sales
-              </Text>
-            ) : null
-          }
-          contentContainerStyle={completed.length === 0 ? styles.emptyWrap : undefined}
           ListEmptyComponent={
             <EmptyState
               icon="cash-outline"
-              title="No completed sales"
-              description="Once a sale finishes and payment clears, it appears here with a downloadable receipt."
+              title="No sales yet"
+              description="When you accept an offer it becomes a sale, and the steps to finish it appear here."
             />
           }
         />
       )}
+
+      <AmountDialog
+        visible={countering !== null}
+        title="Name your price"
+        description={
+          countering === null
+            ? undefined
+            : `${countering.buyerName ?? 'A buyer'} offered KSh ${countering.amount.toLocaleString()} for ${countering.animalCode}.`
+        }
+        confirmLabel="Send counter"
+        initialAmount={countering?.amount ?? null}
+        busy={respond.isPending}
+        onCancel={() => setCountering(null)}
+        onConfirm={(amount, message) => {
+          if (countering === null) return;
+          respond.mutate(
+            { offerId: countering.id, action: 'COUNTER', amount, message },
+            {
+              onSuccess: () => setCountering(null),
+              onError: (error) => {
+                setCountering(null);
+                fail(error);
+              },
+            },
+          );
+        }}
+      />
     </View>
+  );
+}
+
+/** One sale, with the seller's outstanding act on it as a button. */
+function SaleCard({
+  sale,
+  viewerId,
+  busy,
+  onConfirmPayment,
+  onTransfer,
+  onPress,
+}: {
+  sale: TransactionRow;
+  viewerId: string | null;
+  busy: boolean;
+  onConfirmPayment: () => void;
+  onTransfer: () => void;
+  onPress: () => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const step = nextStepFor(sale, viewerId);
+
+  return (
+    <Card style={styles.card} onPress={onPress}>
+      <View style={styles.header}>
+        <View style={styles.headerText}>
+          <Text variant="bodyLarge">{sale.animalCode}</Text>
+          <Text variant="caption" color="muted">
+            to {sale.buyerName ?? 'the buyer'}
+          </Text>
+        </View>
+        <StatusPill
+          presentation={TRANSACTION_STATUS_PRESENTATION[sale.status as TransactionStatus]}
+          size="small"
+        />
+      </View>
+
+      <Text variant="h3" style={styles.amount}>
+        KSh {sale.agreedPrice.toLocaleString()}
+      </Text>
+
+      {step.action === 'CONFIRM_PAYMENT' ? (
+        <Button
+          label="I have been paid"
+          size="medium"
+          icon="cash-outline"
+          onPress={onConfirmPayment}
+          disabled={busy}
+          style={styles.action}
+        />
+      ) : step.action === 'TRANSFER' ? (
+        <Button
+          label="Hand the animal over"
+          size="medium"
+          icon="swap-horizontal"
+          onPress={onTransfer}
+          disabled={busy}
+          style={styles.action}
+        />
+      ) : (
+        <Text variant="caption" color="muted" style={styles.action}>
+          {step.label}
+        </Text>
+      )}
+    </Card>
   );
 }
 
@@ -179,10 +298,16 @@ const createStyles = (theme: Theme) =>
     root: { flex: 1, backgroundColor: theme.colors.background },
     controls: {
       paddingHorizontal: theme.screenPadding,
+      paddingTop: theme.spacing.sm,
       backgroundColor: theme.colors.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border,
     },
+    listContent: { padding: theme.screenPadding },
     emptyWrap: { flexGrow: 1 },
-    footer: { paddingVertical: theme.spacing.lg },
+    card: { marginBottom: theme.spacing.md },
+    header: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
+    headerText: { flex: 1 },
+    amount: { marginTop: theme.spacing.sm },
+    action: { marginTop: theme.spacing.md },
   });

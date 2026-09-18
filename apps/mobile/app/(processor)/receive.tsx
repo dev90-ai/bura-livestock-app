@@ -1,105 +1,132 @@
 /**
- * Processor — receive an animal.
+ * Processor — intake.
  *
- * Arrival begins with a scan, because the whole point is confirming that the
- * animal standing at the gate is the one the record describes. The checklist
- * below states what the scan verifies before the animal is accepted.
+ * Stock the facility has bought but not yet booked in. Receiving is the moment
+ * an animal becomes the abattoir's responsibility, and it is what puts the
+ * animal in front of a veterinary officer for ante-mortem inspection.
+ *
+ * The list is derived from the caller's own herd rather than from a separate
+ * "deliveries" table: a processor owns what it has bought, and anything owned
+ * but not yet at the facility is, by definition, expected.
  */
 
-import { PROCESSING, ProcessingStage } from '@/api/mock/records';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ScreenHeader } from '@/components/ui/ListKit';
-import { RecordRow } from '@/components/ui/RecordRow';
+import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
-import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import { Ionicons } from '@expo/vector-icons';
-import type { Theme } from '@bura/core';
+import { useMyAnimals } from '@/features/livestock/useLivestock';
+import { useProcessingRecords, useReceiveAnimal } from '@/features/processing/useProcessing';
+import { useThemedStyles } from '@/theme/ThemeProvider';
+import type { LivestockRow } from '@/api/livestock';
+import {
+  ANIMAL_STATUS_PRESENTATION,
+  AnimalStatus,
+  type AnimalStatus as AnimalStatusType,
+  type Theme,
+} from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 export default function ProcessorReceive() {
-  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
 
-  const expected = useMemo(
-    () => PROCESSING.filter((p) => p.stage === ProcessingStage.AWAITING),
-    [],
-  );
+  const herd = useMyAnimals();
+  const { data: records = [] } = useProcessingRecords();
+  const receive = useReceiveAnimal();
 
-  const CHECKS = [
-    { icon: 'shield-checkmark' as const, label: 'Tag signature is genuine' },
-    { icon: 'medkit' as const, label: 'Veterinary clearance is current' },
-    { icon: 'cash' as const, label: 'Purchase is complete and paid' },
-    { icon: 'flag' as const, label: 'Animal is not flagged or stolen' },
-  ];
+  // Anything already booked in has a processing record; everything else the
+  // facility owns is still expected at the gate.
+  const expected = useMemo(() => {
+    const bookedIn = new Set(records.map((r) => r.animalId));
+    return (herd.data ?? []).filter(
+      (a) =>
+        !bookedIn.has(a.id) &&
+        a.status !== AnimalStatus.FLAGGED &&
+        a.status !== AnimalStatus.PROCESSED &&
+        a.status !== AnimalStatus.SLAUGHTERED,
+    );
+  }, [herd.data, records]);
+
+  const book = (animal: LivestockRow) => {
+    Alert.alert(
+      'Receive this animal?',
+      `${animal.code} will be booked in and a veterinary officer will be asked for an ante-mortem inspection.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Receive',
+          onPress: () =>
+            receive.mutate(
+              { animalId: animal.id, notes: null },
+              {
+                onError: (error) =>
+                  Alert.alert('Could not receive it', error.message),
+              },
+            ),
+        },
+      ],
+    );
+  };
 
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Receive"
-        subtitle={`${expected.length} animals in transit to you`}
+        title="Intake"
+        subtitle={
+          expected.length === 0
+            ? 'Nothing expected at the gate'
+            : `${expected.length} animal${expected.length === 1 ? '' : 's'} to book in`
+        }
       />
 
       <FlatList
         data={expected}
-        keyExtractor={(p) => p.id}
-        ListHeaderComponent={
-          <View style={styles.head}>
-            <View style={styles.scanCard}>
-              <View style={styles.scanIcon}>
-                <Ionicons name="qr-code" size={26} color={theme.colors.processing} />
+        keyExtractor={(a) => a.id}
+        contentContainerStyle={expected.length === 0 ? styles.emptyWrap : styles.listContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={herd.isRefetching}
+            onRefresh={() => void herd.refetch()}
+          />
+        }
+        renderItem={({ item }) => (
+          <Card style={styles.card} onPress={() => router.push(`/animal/${item.code}`)}>
+            <View style={styles.header}>
+              <View style={styles.headerText}>
+                <Text variant="bodyLarge">{item.code}</Text>
+                <Text variant="caption" color="muted">
+                  {item.breedName ?? item.speciesKey.toLowerCase()}
+                  {item.weightKg === null ? '' : ` · ${item.weightKg} kg`}
+                </Text>
               </View>
-              <Text variant="h3" align="center">
-                Scan the ear tag
-              </Text>
-              <Text variant="caption" color="secondary" align="center" style={styles.scanBody}>
-                Confirm the animal at your gate is the one the record describes before you
-                accept it.
-              </Text>
-              <Button
-                label="Scan animal"
-                icon="qr-code"
-                variant="processing"
-                onPress={() => router.push('/scan')}
+              <StatusPill
+                presentation={ANIMAL_STATUS_PRESENTATION[item.status as AnimalStatusType]}
+                size="small"
               />
             </View>
 
-            <View style={styles.checks}>
-              {CHECKS.map((c) => (
-                <View key={c.label} style={styles.checkRow}>
-                  <Ionicons name={c.icon} size={14} color={theme.colors.success} />
-                  <Text variant="caption" color="secondary" style={styles.checkText}>
-                    {c.label}
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            {expected.length > 0 && (
-              <Text variant="h3" style={styles.sectionTitle}>
-                Expected today
-              </Text>
-            )}
-          </View>
-        }
-        renderItem={({ item }) => (
-          <RecordRow
-            title={item.animal.code}
-            subtitle={`${item.animal.breedName ?? ''} · ${item.animal.wardName ?? ''}`}
-            meta={`${item.liveWeightKg} kg at last weighing`}
-            icon="navigate"
-            tone="info"
-            onPress={() => router.push(`/animal/${item.animal.code}`)}
-          />
+            <Button
+              label="Receive at facility"
+              size="medium"
+              icon="enter-outline"
+              variant="processing"
+              onPress={() => book(item)}
+              disabled={receive.isPending}
+              style={styles.action}
+            />
+          </Card>
         )}
         ListEmptyComponent={
           <EmptyState
             icon="enter-outline"
-            title="Nothing in transit"
-            description="Animals you have bought appear here once they are on their way to your facility."
+            title="Nothing to book in"
+            description="Animals you buy on the marketplace appear here once the seller hands them over. Book one in to start its processing record."
+            actionLabel="Browse the marketplace"
+            onAction={() => router.push('/(processor)')}
           />
         }
       />
@@ -110,34 +137,10 @@ export default function ProcessorReceive() {
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: theme.colors.background },
-    head: { padding: theme.screenPadding, paddingBottom: theme.spacing.sm },
-    scanCard: {
-      alignItems: 'center',
-      gap: theme.spacing.sm,
-      padding: theme.spacing.xl,
-      borderRadius: theme.radius.xl,
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-    },
-    scanIcon: {
-      width: 56,
-      height: 56,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.processingTint,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: theme.spacing.xs,
-    },
-    scanBody: { marginBottom: theme.spacing.md },
-    checks: {
-      marginTop: theme.spacing.lg,
-      padding: theme.spacing.md,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.successTint,
-      gap: theme.spacing.xs + 2,
-    },
-    checkRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-    checkText: { flex: 1 },
-    sectionTitle: { marginTop: theme.spacing.xl, marginBottom: theme.spacing.xs },
+    listContent: { padding: theme.screenPadding },
+    emptyWrap: { flexGrow: 1 },
+    card: { marginBottom: theme.spacing.md },
+    header: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
+    headerText: { flex: 1 },
+    action: { marginTop: theme.spacing.md },
   });

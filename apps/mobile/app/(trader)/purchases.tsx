@@ -1,56 +1,98 @@
 /**
  * Trader — offers and purchases.
  *
- * Tabbed by stage, which is how a trader thinks about their book: what am I
- * waiting on, what have I won, what have I collected.
+ * This screen is the answer to the complaint that a trader could do nothing
+ * but look. It holds the buyer's half of a trade: every offer they have made
+ * and its state, and every sale that came out of one.
+ *
+ * Two tabs rather than two screens, because they are the same story at
+ * different stages -- an offer becomes a purchase -- and a trader checking
+ * "where is my money" should not have to remember which tab that lives under.
  */
 
-import { OFFERS, SALES } from '@/api/mock/records';
+import { AmountDialog } from '@/components/trading/AmountDialog';
+import { OfferCard } from '@/components/trading/OfferCard';
+import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader } from '@/components/ui/ListKit';
-import { RecordRow } from '@/components/ui/RecordRow';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
-import { useThemedStyles } from '@/theme/ThemeProvider';
 import {
-  OFFER_STATUS_PRESENTATION,
-  OfferStatus,
+  nextStepFor,
+  useMyOffers,
+  useMyTransactions,
+  useRespondToOffer,
+  useWithdrawOffer,
+} from '@/features/trading/useTrading';
+import { useProfile } from '@/stores/session';
+import { useThemedStyles } from '@/theme/ThemeProvider';
+import type { OfferRow, TransactionRow } from '@/api/trading';
+import {
   TRANSACTION_STATUS_PRESENTATION,
-  TransactionStatus,
+  type TransactionStatus,
   type Theme,
+  type Uuid,
 } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
-type Tab = 'OFFERS' | 'ACCEPTED' | 'PURCHASED' | 'CANCELLED';
+type Tab = 'OFFERS' | 'PURCHASES';
 
 export default function TraderPurchases() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const profile = useProfile();
+
   const [tab, setTab] = useState<Tab>('OFFERS');
+  const [countering, setCountering] = useState<OfferRow | null>(null);
 
-  const accepted = useMemo(
-    () => SALES.filter((s) => s.status !== TransactionStatus.COMPLETED),
-    [],
-  );
-  const purchased = useMemo(
-    () => SALES.filter((s) => s.status === TransactionStatus.COMPLETED),
-    [],
+  const offers = useMyOffers();
+  const sales = useMyTransactions();
+
+  const respond = useRespondToOffer();
+  const withdraw = useWithdrawOffer();
+
+  const myOffers = offers.data ?? [];
+  const myPurchases = useMemo(
+    () => (sales.data ?? []).filter((t) => t.buyerId === profile?.id),
+    [sales.data, profile?.id],
   );
 
-  const counts = {
-    OFFERS: OFFERS.length,
-    ACCEPTED: accepted.length,
-    PURCHASED: purchased.length,
-    CANCELLED: 0,
+  // A superseded offer is noise once it has been replaced -- the trader raised
+  // their own bid and does not need to see the earlier one in a list of
+  // "my offers". It stays readable in the negotiation on the animal itself.
+  const visibleOffers = useMemo(
+    () => myOffers.filter((o) => o.status !== 'SUPERSEDED'),
+    [myOffers],
+  );
+
+  const liveCount = visibleOffers.filter(
+    (o) => o.status === 'PENDING' || o.status === 'COUNTERED',
+  ).length;
+
+  const busy = respond.isPending || withdraw.isPending;
+
+  const fail = (error: unknown) => {
+    Alert.alert('Could not do that', error instanceof Error ? error.message : String(error));
+  };
+
+  const answer = (offer: OfferRow, action: 'ACCEPT' | 'REJECT') => {
+    respond.mutate(
+      { offerId: offer.id, action, amount: null, message: null },
+      { onError: fail },
+    );
   };
 
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Purchases"
-        subtitle={`${OFFERS.length} open offers · ${purchased.length} animals bought`}
+        title="My trading"
+        subtitle={
+          liveCount === 0
+            ? 'No offers awaiting a reply'
+            : `${liveCount} offer${liveCount === 1 ? '' : 's'} in play`
+        }
       />
 
       <View style={styles.controls}>
@@ -58,124 +100,160 @@ export default function TraderPurchases() {
           selected={tab}
           onSelect={setTab}
           options={[
-            { value: 'OFFERS', label: 'Offers', count: counts.OFFERS },
-            { value: 'ACCEPTED', label: 'Accepted', count: counts.ACCEPTED },
-            { value: 'PURCHASED', label: 'Purchased', count: counts.PURCHASED },
-            { value: 'CANCELLED', label: 'Cancelled', count: counts.CANCELLED },
+            { value: 'OFFERS', label: 'Offers', count: visibleOffers.length },
+            { value: 'PURCHASES', label: 'Purchases', count: myPurchases.length },
           ]}
         />
       </View>
 
-      {tab === 'OFFERS' && (
+      {tab === 'OFFERS' ? (
         <FlatList
-          data={OFFERS}
+          data={visibleOffers}
           keyExtractor={(o) => o.id}
+          contentContainerStyle={
+            visibleOffers.length === 0 ? styles.emptyWrap : styles.listContent
+          }
+          refreshControl={
+            <RefreshControl
+              refreshing={offers.isRefetching}
+              onRefresh={() => void offers.refetch()}
+            />
+          }
           renderItem={({ item }) => (
-            <RecordRow
-              title={item.animal.code}
-              subtitle={`${item.animal.breedName ?? ''} · ${item.sellerName}`}
-              meta={`Asking KSh ${item.askingPrice.toLocaleString()} · ${item.whenLabel}`}
-              icon="chatbubble-ellipses"
-              tone={item.status === OfferStatus.COUNTERED ? 'info' : 'warning'}
-              value={`KSh ${item.amount.toLocaleString()}`}
-              valueCaption="your offer"
-              badge={
-                <StatusPill
-                  presentation={OFFER_STATUS_PRESENTATION[item.status]}
-                  size="small"
-                />
+            <OfferCard
+              offer={item}
+              viewerId={profile?.id ?? null}
+              busy={busy}
+              onAccept={(o) => answer(o, 'ACCEPT')}
+              onReject={(o) => answer(o, 'REJECT')}
+              onCounter={setCountering}
+              onWithdraw={(o) =>
+                Alert.alert('Withdraw this offer?', `Your offer on ${o.animalCode} will be cancelled.`, [
+                  { text: 'Keep it', style: 'cancel' },
+                  {
+                    text: 'Withdraw',
+                    style: 'destructive',
+                    onPress: () => withdraw.mutate(o.id, { onError: fail }),
+                  },
+                ])
               }
-              onPress={() => router.push(`/animal/${item.animal.code}`)}
+              onPress={(o) => router.push(`/animal/${o.animalCode}`)}
             />
           )}
-          contentContainerStyle={OFFERS.length === 0 ? styles.emptyWrap : undefined}
           ListEmptyComponent={
             <EmptyState
-              icon="chatbubble-ellipses-outline"
-              title="No open offers"
-              description="Browse the market and make an offer on an animal you want."
-              actionLabel="Browse market"
+              icon="pricetags-outline"
+              title="You have not made an offer yet"
+              description="Open the marketplace, choose an animal and name your price. The seller can accept, reject or come back with a different figure."
+              actionLabel="Browse the marketplace"
               onAction={() => router.push('/(trader)/market')}
             />
           }
         />
-      )}
-
-      {tab === 'ACCEPTED' && (
+      ) : (
         <FlatList
-          data={accepted}
-          keyExtractor={(s) => s.id}
-          renderItem={({ item }) => (
-            <RecordRow
-              title={item.animal.code}
-              subtitle={`${item.animal.breedName ?? ''} · ${item.counterpartyName}`}
-              meta={item.whenLabel}
-              icon={item.status === TransactionStatus.IN_TRANSIT ? 'navigate' : 'business'}
-              tone={item.status === TransactionStatus.IN_TRANSIT ? 'info' : 'earth'}
-              value={`KSh ${item.amount.toLocaleString()}`}
-              badge={
-                <StatusPill
-                  presentation={TRANSACTION_STATUS_PRESENTATION[item.status]}
-                  size="small"
-                />
-              }
-              onPress={() => router.push(`/animal/${item.animal.code}`)}
-            />
-          )}
-          contentContainerStyle={accepted.length === 0 ? styles.emptyWrap : undefined}
-          ListEmptyComponent={
-            <EmptyState
-              icon="checkmark-circle-outline"
-              title="Nothing awaiting collection"
-              description="Accepted offers appear here until the animal reaches you."
+          data={myPurchases}
+          keyExtractor={(t) => t.id}
+          contentContainerStyle={myPurchases.length === 0 ? styles.emptyWrap : styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={sales.isRefetching}
+              onRefresh={() => void sales.refetch()}
             />
           }
-        />
-      )}
-
-      {tab === 'PURCHASED' && (
-        <FlatList
-          data={purchased}
-          keyExtractor={(s) => s.id}
           renderItem={({ item }) => (
-            <RecordRow
-              title={item.animal.code}
-              subtitle={`${item.animal.breedName ?? ''} · from ${item.counterpartyName}`}
-              meta={item.whenLabel}
-              icon="bag-handle"
-              tone="success"
-              value={`KSh ${item.amount.toLocaleString()}`}
-              onPress={() => router.push(`/animal/${item.animal.code}`)}
+            <PurchaseCard
+              sale={item}
+              viewerId={profile?.id ?? null}
+              onPress={() => router.push(`/animal/${item.animalCode}`)}
             />
           )}
-          ListFooterComponent={
-            purchased.length > 0 ? (
-              <Text variant="caption" color="muted" align="center" style={styles.footer}>
-                KSh{' '}
-                {purchased.reduce((sum, s) => sum + s.amount, 0).toLocaleString()} spent in
-                total
-              </Text>
-            ) : null
-          }
-          contentContainerStyle={purchased.length === 0 ? styles.emptyWrap : undefined}
           ListEmptyComponent={
             <EmptyState
-              icon="bag-handle-outline"
+              icon="cart-outline"
               title="No purchases yet"
-              description="Animals you have bought and collected appear here."
+              description="When a seller accepts one of your offers it appears here, with what still has to happen before the animal is yours."
             />
           }
         />
       )}
 
-      {tab === 'CANCELLED' && (
-        <EmptyState
-          icon="close-circle-outline"
-          title="Nothing cancelled"
-          description="Withdrawn, rejected and expired offers appear here so you can see what did not go through."
-        />
-      )}
+      <AmountDialog
+        visible={countering !== null}
+        title="Counter this offer"
+        description={
+          countering === null
+            ? undefined
+            : `${countering.sellerName ?? 'The seller'} asked KSh ${countering.amount.toLocaleString()} for ${countering.animalCode}.`
+        }
+        confirmLabel="Send counter"
+        initialAmount={countering?.amount ?? null}
+        busy={respond.isPending}
+        onCancel={() => setCountering(null)}
+        onConfirm={(amount, message) => {
+          if (countering === null) return;
+          respond.mutate(
+            { offerId: countering.id, action: 'COUNTER', amount, message },
+            {
+              onSuccess: () => setCountering(null),
+              onError: (error) => {
+                setCountering(null);
+                fail(error);
+              },
+            },
+          );
+        }}
+      />
     </View>
+  );
+}
+
+/**
+ * One purchase, and what is still outstanding on it.
+ *
+ * The next step is spelled out rather than left implied by a status word. Cash
+ * on collection means the app cannot see the money move, so telling each side
+ * plainly whose turn it is doing the work a payment integration would
+ * otherwise do.
+ */
+function PurchaseCard({
+  sale,
+  viewerId,
+  onPress,
+}: {
+  sale: TransactionRow;
+  viewerId: string | null;
+  onPress: () => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const step = nextStepFor(sale, viewerId);
+
+  return (
+    <Card style={styles.card} onPress={onPress}>
+      <View style={styles.header}>
+        <View style={styles.headerText}>
+          <Text variant="bodyLarge">{sale.animalCode}</Text>
+          <Text variant="caption" color="muted">
+            from {sale.sellerName ?? 'the seller'}
+          </Text>
+        </View>
+        <StatusPill
+          presentation={TRANSACTION_STATUS_PRESENTATION[sale.status as TransactionStatus]}
+          size="small"
+        />
+      </View>
+
+      <Text variant="h3" style={styles.amount}>
+        KSh {sale.agreedPrice.toLocaleString()}
+      </Text>
+
+      <View style={styles.step}>
+        <Text variant="caption" color={step.actor === 'you' ? 'primary' : 'muted'}>
+          {step.actor === 'you' ? 'Your move: ' : 'Next: '}
+          {step.label}
+        </Text>
+      </View>
+    </Card>
   );
 }
 
@@ -184,10 +262,16 @@ const createStyles = (theme: Theme) =>
     root: { flex: 1, backgroundColor: theme.colors.background },
     controls: {
       paddingHorizontal: theme.screenPadding,
+      paddingTop: theme.spacing.sm,
       backgroundColor: theme.colors.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border,
     },
+    listContent: { padding: theme.screenPadding },
     emptyWrap: { flexGrow: 1 },
-    footer: { paddingVertical: theme.spacing.lg },
+    card: { marginBottom: theme.spacing.md },
+    header: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
+    headerText: { flex: 1 },
+    amount: { marginTop: theme.spacing.sm },
+    step: { marginTop: theme.spacing.sm },
   });

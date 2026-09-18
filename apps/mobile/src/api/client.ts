@@ -13,10 +13,16 @@
 import { MockAuthApi } from './mock/MockAuthApi';
 import { MockLivestockApi } from './mock/MockLivestockApi';
 import { MockNotificationApi } from './mock/MockNotificationApi';
+import { MockProcessingApi } from './mock/MockProcessingApi';
+import { MockTradingApi } from './mock/MockTradingApi';
 import { SupabaseAuthApi } from './supabase/SupabaseAuthApi';
 import { SupabaseLivestockApi } from './supabase/SupabaseLivestockApi';
 import { SupabaseNotificationApi } from './supabase/SupabaseNotificationApi';
+import { SupabaseProcessingApi } from './supabase/SupabaseProcessingApi';
+import { SupabaseTradingApi } from './supabase/SupabaseTradingApi';
 import type { LivestockApi } from './livestock';
+import type { ProcessingApi } from './processing';
+import type { TradingApi } from './trading';
 import { ApiAdapterKind, env } from '@/config/env';
 import { useSessionStore } from '@/stores/session';
 import type { AuthApi, NotificationApi, Uuid } from '@bura/core';
@@ -32,6 +38,8 @@ export interface ImplementedApi {
   readonly auth: AuthApi;
   readonly notifications: NotificationApi;
   readonly livestock: LivestockApi;
+  readonly trading: TradingApi;
+  readonly processing: ProcessingApi;
 }
 
 /**
@@ -52,12 +60,16 @@ function createClient(): ImplementedApi {
         auth: new SupabaseAuthApi(),
         notifications: new SupabaseNotificationApi(),
         livestock: new SupabaseLivestockApi(),
+        trading: new SupabaseTradingApi(),
+        processing: new SupabaseProcessingApi(),
       };
     case ApiAdapterKind.MOCK:
       return {
         auth: new MockAuthApi(),
         notifications: new MockNotificationApi(currentViewerId),
         livestock: new MockLivestockApi(),
+        trading: new MockTradingApi(currentViewerId),
+        processing: new MockProcessingApi(),
       };
   }
 }

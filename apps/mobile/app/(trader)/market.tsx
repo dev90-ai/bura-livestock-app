@@ -16,7 +16,7 @@ import { useThemedStyles } from '@/theme/ThemeProvider';
 import { VerificationStatus, type Theme } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 type Filter = 'ALL' | 'CATTLE' | 'GOAT' | 'SHEEP' | 'CAMEL' | 'VERIFIED' | 'UNDER_50K';
 
@@ -24,29 +24,29 @@ export default function TraderMarket() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
 
-  const { data: MARKET_ANIMALS = [], refetch, isRefetching } = useMarketplace();
+  const { data: listed = [], refetch, isRefetching } = useMarketplace();
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');
 
   const counts = useMemo(
     () => ({
-      ALL: MARKET_ANIMALS.length,
-      CATTLE: MARKET_ANIMALS.filter((a) => a.speciesKey === 'CATTLE').length,
-      GOAT: MARKET_ANIMALS.filter((a) => a.speciesKey === 'GOAT').length,
-      SHEEP: MARKET_ANIMALS.filter((a) => a.speciesKey === 'SHEEP').length,
-      CAMEL: MARKET_ANIMALS.filter((a) => a.speciesKey === 'CAMEL').length,
-      VERIFIED: MARKET_ANIMALS.filter(
+      ALL: listed.length,
+      CATTLE: listed.filter((a) => a.speciesKey === 'CATTLE').length,
+      GOAT: listed.filter((a) => a.speciesKey === 'GOAT').length,
+      SHEEP: listed.filter((a) => a.speciesKey === 'SHEEP').length,
+      CAMEL: listed.filter((a) => a.speciesKey === 'CAMEL').length,
+      VERIFIED: listed.filter(
         (a) => a.verificationStatus === VerificationStatus.VERIFIED,
       ).length,
-      UNDER_50K: MARKET_ANIMALS.filter((a) => (a.askingPrice ?? 0) < 50_000).length,
+      UNDER_50K: listed.filter((a) => (a.askingPrice ?? 0) < 50_000).length,
     }),
-    [],
+    [listed],
   );
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return MARKET_ANIMALS.filter((a) => {
+    return listed.filter((a) => {
       if (needle !== '') {
         const hay = [a.code, a.breedName, a.wardName].filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(needle)) return false;
@@ -62,7 +62,7 @@ export default function TraderMarket() {
           return a.speciesKey === filter;
       }
     });
-  }, [query, filter]);
+  }, [listed, query, filter]);
 
   const totalValue = useMemo(
     () => visible.reduce((sum, a) => sum + (a.askingPrice ?? 0), 0),
@@ -73,7 +73,7 @@ export default function TraderMarket() {
     <View style={styles.root}>
       <ScreenHeader
         title="Marketplace"
-        subtitle={`${MARKET_ANIMALS.length} animals available in Tana River`}
+        subtitle={`${listed.length} animals available in Tana River`}
       />
 
       <View style={styles.controls}>
@@ -106,6 +106,9 @@ export default function TraderMarket() {
             onPress={() => router.push(`/animal/${item.code}`)}
           />
         )}
+        refreshControl={
+          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
+        }
         initialNumToRender={12}
         maxToRenderPerBatch={12}
         windowSize={9}

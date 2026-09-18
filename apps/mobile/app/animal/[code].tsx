@@ -10,6 +10,16 @@
  */
 
 import { useAnimalByCode, useSetListing, useVerifyAnimal } from '@/features/livestock/useLivestock';
+import {
+  useMakeOffer,
+  useOffersFor,
+  useRespondToOffer,
+  useWithdrawOffer,
+} from '@/features/trading/useTrading';
+import { useReceiveAnimal } from '@/features/processing/useProcessing';
+import { AmountDialog } from '@/components/trading/AmountDialog';
+import { OfferCard } from '@/components/trading/OfferCard';
+import type { OfferRow } from '@/api/trading';
 import { useProfile } from '@/stores/session';
 import { formatAge, formatSex } from '@/components/livestock/AnimalRow';
 import { Button } from '@/components/ui/Button';
@@ -29,8 +39,8 @@ import {
   type Theme,
 } from '@bura/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
 export default function AnimalDetail() {
@@ -41,8 +51,19 @@ export default function AnimalDetail() {
 
   const profile = useProfile();
   const { data: animal, isLoading } = useAnimalByCode(code ?? '');
+  const { data: negotiation = [] } = useOffersFor(animal?.id);
   const verify = useVerifyAnimal();
   const listing = useSetListing();
+  const makeOffer = useMakeOffer();
+  const respond = useRespondToOffer();
+  const withdraw = useWithdrawOffer();
+  const receive = useReceiveAnimal();
+
+  // Which dialog is open, if any. One piece of state rather than three
+  // booleans: they are mutually exclusive, and three booleans permit states
+  // that are not.
+  const [dialog, setDialog] = useState<'OFFER' | 'COUNTER' | 'PRICE' | null>(null);
+  const [counterTarget, setCounterTarget] = useState<OfferRow | null>(null);
 
   // Reading the record is a network call now, so there is a moment before
   // either the animal or the not-found state is known. Showing 'not found'
@@ -80,6 +101,31 @@ export default function AnimalDetail() {
     animal.status === AnimalStatus.AVAILABLE_FOR_SALE ||
     animal.status === AnimalStatus.OFFER_PENDING;
 
+  // Traders and processors buy; farmers and vets do not. The backend refuses
+  // anyone else, so this only decides whether the button is worth showing.
+  const isBuyerRole =
+    profile?.role === UserRole.TRADER || profile?.role === UserRole.PROCESSOR;
+  const canBid = isBuyerRole && !isOwner && listed && verified;
+
+  /** The caller's own offer still in play, if they have one. */
+  const myLiveOffer = negotiation.find(
+    (o) =>
+      o.buyerId === profile?.id && (o.status === 'PENDING' || o.status === 'COUNTERED'),
+  );
+
+  // A processor books in stock it has bought. SOLD is the state an animal is
+  // left in by a completed transfer.
+  const canReceive =
+    profile?.role === UserRole.PROCESSOR &&
+    isOwner &&
+    (animal.status === AnimalStatus.SOLD ||
+      animal.status === AnimalStatus.IN_TRANSIT ||
+      animal.status === AnimalStatus.VERIFIED);
+
+  const fail = (error: unknown) => {
+    Alert.alert('Could not do that', error instanceof Error ? error.message : String(error));
+  };
+
   // The signature would come from the server with the record. A placeholder is
   // used here because the mock cannot sign — and deliberately must not, since
   // the HMAC secret never reaches the client.
@@ -110,7 +156,12 @@ export default function AnimalDetail() {
           {
             icon: 'shield-checkmark',
             label: 'Verified by veterinary officer',
-            when: 'Dr Omar Hassan',
+            // The officer's name used to be hardcoded here, so every animal in
+            // the county claimed to have been seen by the same vet.
+            when:
+              animal.verifiedAt === null
+                ? 'Cleared for sale'
+                : new Date(animal.verifiedAt).toLocaleDateString('en-KE'),
             tone: theme.colors.success,
           },
         ]
@@ -274,14 +325,16 @@ export default function AnimalDetail() {
                 variant={listed ? 'secondary' : 'primary'}
                 loading={listing.isPending}
                 disabled={!verified && !listed}
-                onPress={() =>
-                  listing.mutate({
-                    animalId: animal.id,
-                    list: !listed,
-                    // Indicative pricing until an explicit price step exists.
-                    askingPrice: listed ? null : Math.max(1000, Math.round((animal.weightKg ?? 30) * 420)),
-                  })
-                }
+                onPress={() => {
+                  // Unlisting needs no price; listing asks for one. The app
+                  // used to guess a figure from the animal's weight and put it
+                  // on the marketplace as if the farmer had set it.
+                  if (listed) {
+                    listing.mutate({ animalId: animal.id, list: false, askingPrice: null });
+                  } else {
+                    setDialog('PRICE');
+                  }
+                }}
               />
               {!verified && (
                 <Text variant="caption" color="warning" align="center">
@@ -290,8 +343,139 @@ export default function AnimalDetail() {
               )}
             </>
           )}
+
+          {canBid && (
+            <>
+              <Button
+                label={myLiveOffer === undefined ? 'Make an offer' : 'Change my offer'}
+                icon="cash-outline"
+                loading={makeOffer.isPending}
+                onPress={() => setDialog('OFFER')}
+              />
+              <Text variant="caption" color="muted" align="center">
+                {animal.askingPrice === null
+                  ? 'The seller has not named a price.'
+                  : `The seller is asking KSh ${animal.askingPrice.toLocaleString()}.`}
+              </Text>
+            </>
+          )}
+
+          {canReceive && (
+            <Button
+              label="Receive at my facility"
+              icon="cube-outline"
+              variant="processing"
+              loading={receive.isPending}
+              onPress={() =>
+                Alert.alert(
+                  'Receive this animal?',
+                  `${animal.code} will be booked in at your facility and a veterinary officer will be asked for an ante-mortem inspection.`,
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Receive',
+                      onPress: () =>
+                        receive.mutate(
+                          { animalId: animal.id, notes: null },
+                          { onError: fail },
+                        ),
+                    },
+                  ],
+                )
+              }
+            />
+          )}
         </View>
+
+        {/* The negotiation, for the two people party to it. Row level security
+            returns nothing to anybody else, so this section simply does not
+            appear for them. */}
+        {negotiation.length > 0 && (
+          <View style={styles.negotiation}>
+            <Text variant="label" color="muted">
+              Offers
+            </Text>
+            {negotiation.map((offer) => (
+              <OfferCard
+                key={offer.id}
+                offer={offer}
+                viewerId={profile?.id ?? null}
+                busy={respond.isPending || withdraw.isPending}
+                onAccept={(o) =>
+                  respond.mutate(
+                    { offerId: o.id, action: 'ACCEPT', amount: null, message: null },
+                    { onError: fail },
+                  )
+                }
+                onReject={(o) =>
+                  respond.mutate(
+                    { offerId: o.id, action: 'REJECT', amount: null, message: null },
+                    { onError: fail },
+                  )
+                }
+                onCounter={(o) => {
+                  setCounterTarget(o);
+                  setDialog('COUNTER');
+                }}
+                onWithdraw={(o) => withdraw.mutate(o.id, { onError: fail })}
+              />
+            ))}
+          </View>
+        )}
       </ScrollView>
+
+      <AmountDialog
+        visible={dialog === 'PRICE'}
+        title="Set your asking price"
+        description={`What are you asking for ${animal.code}? Traders will see this on the marketplace.`}
+        confirmLabel="List for sale"
+        initialAmount={animal.askingPrice}
+        busy={listing.isPending}
+        onCancel={() => setDialog(null)}
+        onConfirm={(amount) =>
+          listing.mutate(
+            { animalId: animal.id, list: true, askingPrice: amount },
+            { onSuccess: () => setDialog(null), onError: (error) => { setDialog(null); fail(error); } },
+          )
+        }
+      />
+
+      <AmountDialog
+        visible={dialog === 'OFFER'}
+        title="Make an offer"
+        description={`Name what you will pay for ${animal.code}. The seller can accept, reject, or come back with a different figure.`}
+        reference={
+          animal.askingPrice === null
+            ? undefined
+            : `Asking price: KSh ${animal.askingPrice.toLocaleString()}`
+        }
+        confirmLabel="Send offer"
+        initialAmount={myLiveOffer?.amount ?? animal.askingPrice}
+        busy={makeOffer.isPending}
+        onCancel={() => setDialog(null)}
+        onConfirm={(amount, message) =>
+          makeOffer.mutate(
+            { animalId: animal.id, amount, message },
+            { onSuccess: () => setDialog(null), onError: (error) => { setDialog(null); fail(error); } },
+          )
+        }
+      />
+
+      <AmountDialog
+        visible={dialog === 'COUNTER'}
+        title="Counter this offer"
+        confirmLabel="Send counter"
+        initialAmount={counterTarget?.amount ?? null}
+        busy={respond.isPending}
+        onCancel={() => setDialog(null)}
+        onConfirm={(amount, message) => {
+          if (counterTarget === null) return;
+          respond.mutate(
+            { offerId: counterTarget.id, action: 'COUNTER', amount, message },
+            { onSuccess: () => setDialog(null), onError: (error) => { setDialog(null); fail(error); } },
+          );
+        }}
+      />
     </View>
   );
 }
@@ -301,6 +485,7 @@ const createStyles = (theme: Theme) =>
     root: { flex: 1, backgroundColor: theme.colors.background },
     loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     content: { padding: theme.screenPadding, paddingBottom: theme.spacing.xxxl },
+    negotiation: { marginTop: theme.spacing.xl, gap: theme.spacing.sm },
     hero: { flexDirection: 'row', gap: theme.spacing.md },
     qrPanel: {
       alignItems: 'center',

@@ -18,6 +18,7 @@
 import { api } from '@/api/client';
 import { AppProviders } from '@/providers/AppProviders';
 import { restoreStoredLanguage } from '@/i18n';
+import { useRealtimeSync } from '@/features/realtime/useRealtime';
 import { homeRouteForRole, useSessionStore } from '@/stores/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
@@ -88,6 +89,7 @@ export default function RootLayout() {
     <AppProviders onLayout={onLayout}>
       <ThemedStatusBar />
       <NavigationGuard />
+      <RealtimeBridge />
       <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
         {/* One entry per route group. A name here that has no matching
             directory raises "No route named X exists" at runtime, and a
@@ -114,6 +116,19 @@ export default function RootLayout() {
       </Stack>
     </AppProviders>
   );
+}
+
+/**
+ * Holds the one live connection for the whole app.
+ *
+ * Renders nothing. It lives here rather than in each screen so that a change
+ * arriving while the user is on any screen updates every cached list at once —
+ * a vet looking at their queue sees a farmer's registration appear without
+ * touching anything.
+ */
+function RealtimeBridge() {
+  useRealtimeSync();
+  return null;
 }
 
 /**
