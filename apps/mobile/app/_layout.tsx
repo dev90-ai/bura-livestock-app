@@ -113,6 +113,8 @@ export default function RootLayout() {
         <Stack.Screen name="scan" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="batches" />
+        <Stack.Screen name="payout-number" />
+        <Stack.Screen name="help" />
         <Stack.Screen name="confirm-email" />
       </Stack>
     </AppProviders>

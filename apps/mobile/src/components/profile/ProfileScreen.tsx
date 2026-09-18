@@ -50,6 +50,8 @@ export interface ProfileScreenProps {
     readonly icon: keyof typeof Ionicons.glyphMap;
     readonly label: string;
     readonly hint?: string;
+    /** Where tapping goes. A row without one is still to be built. */
+    readonly route?: string;
   }[];
 }
 
@@ -318,27 +320,28 @@ export function ProfileScreen({ details = [], extraRows = [] }: ProfileScreenPro
             },
             ...extraRows,
             {
+              icon: 'cash-outline' as const,
+              label: 'Payout number',
+              hint: 'Where your sales are paid',
+              route: '/payout-number',
+            },
+            {
               icon: 'help-circle-outline' as const,
               label: 'Help and support',
-              hint: 'Guides, FAQ and contact the county',
+              hint: 'Guides and contact the county',
+              route: '/help',
             },
           ].map((row, index) => (
-            <View key={row.label} style={[styles.linkRow, index > 0 && styles.rowDivided]}>
-              <View style={[styles.linkIcon, { backgroundColor: theme.colors.background }]}>
-                <Ionicons name={row.icon} size={15} color={theme.colors.textSecondary} />
-              </View>
-              <View style={styles.linkText}>
-                <Text variant="bodyMedium">{row.label}</Text>
-                {row.hint !== undefined && (
-                  <Text variant="caption" color="muted">
-                    {row.hint}
-                  </Text>
-                )}
-              </View>
-              <Text variant="micro" color="muted">
-                Phase 2
-              </Text>
-            </View>
+            <SettingsRow
+              key={row.label}
+              row={row}
+              divided={index > 0}
+              onPress={
+                'route' in row && typeof row.route === 'string'
+                  ? () => router.push(row.route as never)
+                  : undefined
+              }
+            />
           ))}
         </Section>
 
@@ -542,3 +545,66 @@ const createStyles = (theme: Theme) =>
     sheetBody: { marginTop: theme.spacing.sm },
     sheetActions: { alignSelf: 'stretch', marginTop: theme.spacing.xl, gap: theme.spacing.sm },
   });
+
+/**
+ * One row in Settings.
+ *
+ * A row with somewhere to go is a button with a chevron. A row without one
+ * still says "Phase 2", which is honest: it exists in the design and not yet
+ * in the app, and pretending otherwise by making it tappable and inert is
+ * worse than admitting it.
+ */
+function SettingsRow({
+  row,
+  divided,
+  onPress,
+}: {
+  row: { icon: keyof typeof Ionicons.glyphMap; label: string; hint?: string };
+  divided: boolean;
+  onPress?: () => void;
+}) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+  const body = (
+    <>
+      <View style={[styles.linkIcon, { backgroundColor: theme.colors.background }]}>
+        <Ionicons name={row.icon} size={15} color={theme.colors.textSecondary} />
+      </View>
+      <View style={styles.linkText}>
+        <Text variant="bodyMedium">{row.label}</Text>
+        {row.hint !== undefined && (
+          <Text variant="caption" color="muted">
+            {row.hint}
+          </Text>
+        )}
+      </View>
+      {onPress === undefined ? (
+        <Text variant="micro" color="muted">
+          Phase 2
+        </Text>
+      ) : (
+        <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
+      )}
+    </>
+  );
+
+  if (onPress === undefined) {
+    return <View style={[styles.linkRow, divided && styles.rowDivided]}>{body}</View>;
+  }
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={row.label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.linkRow,
+        divided && styles.rowDivided,
+        pressed && { backgroundColor: theme.colors.surfaceSelected },
+      ]}
+    >
+      {body}
+    </Pressable>
+  );
+}
