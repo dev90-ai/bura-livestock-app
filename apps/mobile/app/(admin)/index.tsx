@@ -6,7 +6,9 @@
  * numbers and a way into each queue.
  */
 
-import { adminStats } from '@/api/mock/db';
+import { useCountyAnimals } from '@/features/livestock/useLivestock';
+import { adminFigures } from '@/features/livestock/dashboardStats';
+import { roleCountsOf, useCountyUsers } from '@/features/users/useUsers';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { ActivityFeed, SectionHeader } from '@/components/dashboard/Section';
@@ -29,7 +31,9 @@ export default function AdminDashboard() {
   const { t } = useTranslation();
   const { data: unreadCount = 0 } = useUnreadCount();
 
-  const stats = useMemo(() => adminStats(), []);
+  const { data: county = [] } = useCountyAnimals();
+  const { data: users = [] } = useCountyUsers();
+  const stats = useMemo(() => adminFigures(county, roleCountsOf(users)), [county, users]);
 
   const roleBreakdown = [
     { label: 'Farmers', value: stats.farmers, icon: 'leaf', color: theme.colors.actionPrimary },

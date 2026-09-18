@@ -9,7 +9,8 @@
  * rather than being derived from the animal's current status.
  */
 
-import { animalByCode } from '@/api/mock/db';
+import { useAnimalByCode, useSetListing, useVerifyAnimal } from '@/features/livestock/useLivestock';
+import { useProfile } from '@/stores/session';
 import { formatAge, formatSex } from '@/components/livestock/AnimalRow';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -20,6 +21,8 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ANIMAL_STATUS_PRESENTATION,
+  AnimalStatus,
+  UserRole,
   VERIFICATION_STATUS_PRESENTATION,
   VerificationStatus,
   buildQrPayload,
@@ -27,7 +30,7 @@ import {
 } from '@bura/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
 export default function AnimalDetail() {
@@ -36,9 +39,26 @@ export default function AnimalDetail() {
   const router = useRouter();
   const { code } = useLocalSearchParams<{ code: string }>();
 
-  const animal = useMemo(() => animalByCode(code ?? ''), [code]);
+  const profile = useProfile();
+  const { data: animal, isLoading } = useAnimalByCode(code ?? '');
+  const verify = useVerifyAnimal();
+  const listing = useSetListing();
 
-  if (animal === undefined) {
+  // Reading the record is a network call now, so there is a moment before
+  // either the animal or the not-found state is known. Showing 'not found'
+  // during it would accuse the user of scanning a bad tag.
+  if (isLoading) {
+    return (
+      <View style={styles.root}>
+        <ScreenHeader title="Animal" onBack={() => router.back()} />
+        <View style={styles.loading}>
+          <ActivityIndicator color={theme.colors.actionPrimary} />
+        </View>
+      </View>
+    );
+  }
+
+  if (animal === undefined || animal === null) {
     return (
       <View style={styles.root}>
         <ScreenHeader title="Animal" onBack={() => router.back()} />
@@ -54,6 +74,11 @@ export default function AnimalDetail() {
   }
 
   const verified = animal.verificationStatus === VerificationStatus.VERIFIED;
+  const isVet = profile?.role === UserRole.VET_OFFICER;
+  const isOwner = profile?.id === animal.ownerId;
+  const listed =
+    animal.status === AnimalStatus.AVAILABLE_FOR_SALE ||
+    animal.status === AnimalStatus.OFFER_PENDING;
 
   // The signature would come from the server with the record. A placeholder is
   // used here because the mock cannot sign — and deliberately must not, since
@@ -72,7 +97,7 @@ export default function AnimalDetail() {
     ['Sex', formatSex(animal.sex, animal.speciesKey)],
     ['Age', formatAge(animal.estimatedAgeMonths)],
     ['Weight', animal.weightKg === null ? '—' : `${animal.weightKg} kg`],
-    ['Colour', animal.colourMarkings],
+    ['Colour', animal.colourMarkings ?? '—'],
     ['Marks', animal.distinguishingFeatures ?? 'None recorded'],
     ['Ward', animal.wardName ?? '—'],
     ['Registered', new Date(animal.registeredAt).toLocaleDateString('en-KE')],
@@ -190,18 +215,80 @@ export default function AnimalDetail() {
           ))}
         </View>
 
+        {/* Actions depend on who is looking. The server enforces all of this
+            regardless; showing a button nobody may press only wastes a tap. */}
         <View style={styles.actions}>
-          <Button label="Show QR tag" icon="qr-code" variant="secondary" onPress={() => {}} />
-          <Button
-            label={animal.askingPrice === null ? 'List for sale' : 'Manage listing'}
-            icon="pricetag"
-            onPress={() => router.push('/(farmer)/marketplace')}
-            disabled={!verified}
-          />
-          {!verified && (
-            <Text variant="caption" color="warning" align="center">
-              This animal must be verified by a veterinary officer before it can be listed.
+          {(verify.error != null || listing.error != null) && (
+            <Text variant="caption" color="danger" align="center">
+              {(verify.error ?? listing.error) instanceof Error
+                ? ((verify.error ?? listing.error) as Error).message
+                : 'That did not work. Please try again.'}
             </Text>
+          )}
+
+          {isVet && !verified && (
+            <>
+              <Button
+                label="Verify this animal"
+                icon="shield-checkmark"
+                loading={verify.isPending}
+                onPress={() =>
+                  verify.mutate({
+                    animalId: animal.id,
+                    passed: true,
+                    notes: 'Passed inspection',
+                  })
+                }
+              />
+              <Button
+                label="Reject — not fit for sale"
+                icon="close-circle"
+                variant="secondary"
+                loading={verify.isPending}
+                onPress={() =>
+                  verify.mutate({
+                    animalId: animal.id,
+                    passed: false,
+                    notes: 'Did not pass inspection',
+                  })
+                }
+              />
+              <Text variant="caption" color="muted" align="center">
+                Verifying allows the owner to list this animal. Rejecting flags it and blocks
+                it from trade.
+              </Text>
+            </>
+          )}
+
+          {isVet && verified && (
+            <Text variant="caption" color="success" align="center">
+              You have verified this animal. The owner can now list it for sale.
+            </Text>
+          )}
+
+          {isOwner && (
+            <>
+              <Button
+                label={listed ? 'Remove from marketplace' : 'List for sale'}
+                icon="pricetag"
+                variant={listed ? 'secondary' : 'primary'}
+                loading={listing.isPending}
+                disabled={!verified && !listed}
+                onPress={() =>
+                  listing.mutate({
+                    animalId: animal.id,
+                    list: !listed,
+                    // Indicative pricing until an explicit price step exists.
+                    askingPrice: listed ? null : Math.max(1000, Math.round((animal.weightKg ?? 30) * 420)),
+                  })
+                }
+              />
+              {!verified && (
+                <Text variant="caption" color="warning" align="center">
+                  This animal must be verified by a veterinary officer before it can be listed.
+                </Text>
+              )}
+            </>
           )}
         </View>
       </ScrollView>
@@ -212,6 +299,7 @@ export default function AnimalDetail() {
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: theme.colors.background },
+    loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     content: { padding: theme.screenPadding, paddingBottom: theme.spacing.xxxl },
     hero: { flexDirection: 'row', gap: theme.spacing.md },
     qrPanel: {

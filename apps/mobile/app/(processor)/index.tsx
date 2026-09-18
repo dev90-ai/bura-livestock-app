@@ -5,7 +5,8 @@
  * the whole module: every batch resolves back to one source animal.
  */
 
-import { processorStats } from '@/api/mock/db';
+import { useCountyAnimals } from '@/features/livestock/useLivestock';
+import { processorFigures } from '@/features/livestock/dashboardStats';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { ActivityFeed, QuickActions, SectionHeader } from '@/components/dashboard/Section';
@@ -36,7 +37,8 @@ export default function ProcessorHome() {
   const { t } = useTranslation();
   const { data: unreadCount = 0 } = useUnreadCount();
 
-  const stats = useMemo(() => processorStats(), []);
+  const { data: county = [] } = useCountyAnimals();
+  const stats = useMemo(() => processorFigures(county), [county]);
 
   return (
     <View style={styles.root}>

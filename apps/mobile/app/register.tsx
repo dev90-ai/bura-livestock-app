@@ -11,8 +11,8 @@
  * server-side of the API boundary, so the client never invents an identity.
  */
 
-import { registerAnimal } from '@/api/mock/db';
-import { BREEDS, SPECIES, WARDS } from '@/api/mock/seed/index';
+import { BREEDS, SPECIES, SPECIES_BY_KEY, WARDS } from '@/api/mock/seed/index';
+import { useRegisterAnimal } from '@/features/livestock/useLivestock';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ScreenHeader } from '@/components/ui/ListKit';
@@ -58,7 +58,7 @@ export default function RegisterAnimal() {
     (profile?.locationId as Uuid | undefined) ?? null,
   );
   const [createdCode, setCreatedCode] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const register = useRegisterAnimal();
 
   const species = useMemo(
     () => SPECIES.find((s) => s.key === speciesKey) ?? null,
@@ -95,23 +95,26 @@ export default function RegisterAnimal() {
       return;
     }
 
-    setSaving(true);
-    // Server-side in the real thing; the mock mints the code behind the same
-    // boundary so the client still never generates an identity.
-    const animal = registerAnimal({
-      ownerId: (profile?.id ?? '') as Uuid,
-      speciesKey: speciesKey as string,
-      breedId: breedId as Uuid,
-      sex: sex as AnimalSex,
-      estimatedAgeMonths: Number(ageMonths),
-      weightKg: weightKg === '' ? null : Number(weightKg),
-      colourMarkings: colour.trim() === '' ? 'Not recorded' : colour.trim(),
-      distinguishingFeatures: marks.trim() === '' ? null : marks.trim(),
-      locationId: wardId as Uuid,
-    });
-    setCreatedCode(animal.code);
-    setSaving(false);
-    setStep('DONE');
+    // The code and the identity are minted server-side. A client that could
+    // choose either could clone an ear tag already in the field.
+    register.mutate(
+      {
+        speciesId: (SPECIES_BY_KEY[speciesKey as string]?.id ?? '') as Uuid,
+        breedId: (breedId as Uuid | null) ?? null,
+        sex: sex as AnimalSex,
+        estimatedAgeMonths: Number(ageMonths),
+        weightKg: weightKg === '' ? null : Number(weightKg),
+        colourMarkings: colour.trim() === '' ? 'Not recorded' : colour.trim(),
+        distinguishingFeatures: marks.trim() === '' ? null : marks.trim(),
+        locationId: wardId as Uuid,
+      },
+      {
+        onSuccess: (animal) => {
+          setCreatedCode(animal.code);
+          setStep('DONE');
+        },
+      },
+    );
   }
 
   /* ---------------- Confirmation ---------------- */
@@ -440,11 +443,20 @@ export default function RegisterAnimal() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + theme.spacing.md }]}>
+        {/* Registration now crosses the network, so it can fail for reasons the
+            user needs to see — offline, or a rule the server enforces. */}
+        {register.error != null && (
+          <Text variant="caption" color="danger" style={styles.footerError}>
+            {register.error instanceof Error
+              ? register.error.message
+              : 'Could not register this animal. Please try again.'}
+          </Text>
+        )}
         <Button
           label={step === 'PLACE' ? 'Register animal' : 'Continue'}
           icon={step === 'PLACE' ? 'checkmark' : undefined}
           disabled={!canContinue}
-          loading={saving}
+          loading={register.isPending}
           onPress={goNext}
         />
       </View>
@@ -507,6 +519,7 @@ const createStyles = (theme: Theme) =>
       borderTopColor: theme.colors.border,
       backgroundColor: theme.colors.surface,
     },
+    footerError: { marginBottom: theme.spacing.sm },
     doneContent: { padding: theme.screenPadding, alignItems: 'center' },
     doneIcon: {
       width: 60,

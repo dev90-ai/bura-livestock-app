@@ -6,7 +6,8 @@
  * even at zero, so the row is always in the same place when it matters.
  */
 
-import { vetStats } from '@/api/mock/db';
+import { useCountyAnimals } from '@/features/livestock/useLivestock';
+import { vetFigures } from '@/features/livestock/dashboardStats';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { ActivityFeed, QuickActions, SectionHeader } from '@/components/dashboard/Section';
@@ -27,7 +28,8 @@ export default function VetHome() {
   const { t } = useTranslation();
   const { data: unreadCount = 0 } = useUnreadCount();
 
-  const stats = useMemo(() => vetStats(), []);
+  const { data: county = [] } = useCountyAnimals();
+  const stats = useMemo(() => vetFigures(county), [county]);
 
   return (
     <View style={styles.root}>

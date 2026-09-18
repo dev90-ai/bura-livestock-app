@@ -17,7 +17,7 @@ import type { Database } from '@bura/core/database/generated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupportedStorage } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 /** Comfortably under SecureStore's limit, leaving room for the key itself. */
 const CHUNK_SIZE = 1800;
@@ -117,5 +117,34 @@ export const supabase = createClient<Database>(env.supabaseUrl, env.supabaseAnon
     flowType: 'pkce',
   },
 });
+
+/*
+ * Keep the session alive across backgrounding.
+ *
+ * `autoRefreshToken` runs on a timer, and a timer does not run while the app is
+ * suspended. An access token lives one hour, so a phone locked over lunch comes
+ * back with an expired token, no refresh having been attempted — every request
+ * then fails, the profile resolves to null, and the interface renders as though
+ * the user had no data at all. It looks like data loss and is not.
+ *
+ * Supabase expects the host app to drive the refresh loop from the platform's
+ * own lifecycle, which is what this does: refresh while in front of the user,
+ * stop when out of sight.
+ */
+if (Platform.OS !== 'web') {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') {
+      void supabase.auth.startAutoRefresh();
+    } else {
+      void supabase.auth.stopAutoRefresh();
+    }
+  });
+
+  // The listener only fires on a change, so the app being open right now has to
+  // start it explicitly.
+  if (AppState.currentState === 'active') {
+    void supabase.auth.startAutoRefresh();
+  }
+}
 
 export type SupabaseClientType = typeof supabase;

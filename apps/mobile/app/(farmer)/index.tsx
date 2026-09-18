@@ -6,7 +6,9 @@
  * seeded herd, so the numbers agree with the lists behind them.
  */
 
-import { farmerActivity, farmerStats } from '@/api/mock/db';
+import { farmerActivity } from '@/api/mock/db';
+import { useMyAnimals } from '@/features/livestock/useLivestock';
+import { farmerFigures } from '@/features/livestock/dashboardStats';
 import { useDemoOwnerId } from '@/api/mock/identity';
 import { ActivityFeed, QuickActions, SectionHeader } from '@/components/dashboard/Section';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
@@ -29,7 +31,8 @@ export default function FarmerHome() {
   const { data: unreadCount = 0 } = useUnreadCount();
 
   const ownerId = useDemoOwnerId();
-  const stats = useMemo(() => farmerStats(ownerId), [ownerId]);
+  const { data: herd = [] } = useMyAnimals();
+  const stats = useMemo(() => farmerFigures(herd), [herd]);
   const activity = useMemo(() => farmerActivity(ownerId), [ownerId]);
 
   return (

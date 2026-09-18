@@ -6,7 +6,7 @@
  * ones needing action.
  */
 
-import { ALL_ANIMALS } from '@/api/mock/db';
+import { useCountyAnimals } from '@/features/livestock/useLivestock';
 import { AnimalRow } from '@/components/livestock/AnimalRow';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader, SearchBar } from '@/components/ui/ListKit';
@@ -22,6 +22,8 @@ type Filter = 'ALL' | 'VERIFIED' | 'PENDING' | 'FOR_SALE' | 'PROCESSED' | 'FLAGG
 export default function AdminLivestock() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+
+  const { data: ALL_ANIMALS = [] } = useCountyAnimals();
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');

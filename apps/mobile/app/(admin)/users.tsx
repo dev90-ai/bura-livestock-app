@@ -10,7 +10,7 @@
  * suspend and deactivate.
  */
 
-import { USERS, VERIFICATION_QUEUE, type UserRow } from '@/api/mock/records';
+import { useCountyUsers, type CountyUser } from '@/features/users/useUsers';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader, SearchBar } from '@/components/ui/ListKit';
 import { RecordRow } from '@/components/ui/RecordRow';
@@ -38,6 +38,11 @@ export default function AdminUsers() {
   const router = useRouter();
   const { t } = useTranslation();
 
+  const { data: USERS = [] } = useCountyUsers();
+  const VERIFICATION_QUEUE = USERS.filter(
+    (u) => u.verification === VerificationStatus.PENDING,
+  );
+
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');
 
@@ -57,7 +62,7 @@ export default function AdminUsers() {
     const needle = query.trim().toLowerCase();
     return USERS.filter((u) => {
       if (needle !== '') {
-        const hay = [u.name, u.subtitle, u.phone, u.ward].filter(Boolean).join(' ').toLowerCase();
+        const hay = [u.name, u.email, u.phone, u.ward].filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(needle)) return false;
       }
       if (filter === 'ALL') return true;
@@ -128,7 +133,7 @@ export default function AdminUsers() {
     </View>
   );
 
-  function UserListRow({ user, onPress }: { user: UserRow; onPress: () => void }) {
+  function UserListRow({ user, onPress }: { user: CountyUser; onPress: () => void }) {
     const spec = roleSpec(user.role);
     const initials = user.name
       .split(' ')
@@ -141,7 +146,7 @@ export default function AdminUsers() {
       <RecordRow
         title={user.name}
         subtitle={`${t(spec.titleKey)}${user.ward === null ? '' : ` · ${user.ward}`}`}
-        meta={user.subtitle}
+        meta={user.email ?? user.phone}
         initials={initials}
         tone={
           user.status !== AccountStatus.ACTIVE

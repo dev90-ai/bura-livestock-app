@@ -6,8 +6,7 @@
  * but has not been.
  */
 
-import { animalsOf } from '@/api/mock/db';
-import { useDemoOwnerId } from '@/api/mock/identity';
+import { useMyAnimals } from '@/features/livestock/useLivestock';
 import { AnimalRow } from '@/components/livestock/AnimalRow';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader } from '@/components/ui/ListKit';
@@ -35,8 +34,7 @@ export default function FarmerMarketplace() {
   const profile = useProfile();
 
   const [tab, setTab] = useState<Tab>('LISTED');
-  const ownerId = useDemoOwnerId();
-  const herd = useMemo(() => animalsOf(ownerId), [ownerId]);
+  const { data: herd = [] } = useMyAnimals();
 
   const listed = useMemo(
     () => herd.filter((a) => a.status === AnimalStatus.AVAILABLE_FOR_SALE),

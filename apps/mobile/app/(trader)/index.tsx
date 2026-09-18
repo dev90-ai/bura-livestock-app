@@ -6,7 +6,8 @@
  * starts with "what came on the market since I last looked?".
  */
 
-import { MARKET_ANIMALS, traderStats } from '@/api/mock/db';
+import { useMarketplace, useMyAnimals } from '@/features/livestock/useLivestock';
+import { traderFigures } from '@/features/livestock/dashboardStats';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { QuickActions, SectionHeader } from '@/components/dashboard/Section';
@@ -28,7 +29,9 @@ export default function TraderHome() {
   const { t } = useTranslation();
   const { data: unreadCount = 0 } = useUnreadCount();
 
-  const stats = useMemo(() => traderStats(), []);
+  const { data: MARKET_ANIMALS = [] } = useMarketplace();
+  const { data: mine = [] } = useMyAnimals();
+  const stats = useMemo(() => traderFigures(MARKET_ANIMALS, mine), [MARKET_ANIMALS, mine]);
   const newest = useMemo(() => MARKET_ANIMALS.slice(0, 5), []);
 
   const unverified = profile?.verificationStatus !== VerificationStatus.VERIFIED;

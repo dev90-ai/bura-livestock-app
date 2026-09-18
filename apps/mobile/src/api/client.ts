@@ -11,9 +11,12 @@
  */
 
 import { MockAuthApi } from './mock/MockAuthApi';
+import { MockLivestockApi } from './mock/MockLivestockApi';
 import { MockNotificationApi } from './mock/MockNotificationApi';
 import { SupabaseAuthApi } from './supabase/SupabaseAuthApi';
+import { SupabaseLivestockApi } from './supabase/SupabaseLivestockApi';
 import { SupabaseNotificationApi } from './supabase/SupabaseNotificationApi';
+import type { LivestockApi } from './livestock';
 import { ApiAdapterKind, env } from '@/config/env';
 import { useSessionStore } from '@/stores/session';
 import type { AuthApi, NotificationApi, Uuid } from '@bura/core';
@@ -28,6 +31,7 @@ export function activeAdapter(): ApiAdapterKind {
 export interface ImplementedApi {
   readonly auth: AuthApi;
   readonly notifications: NotificationApi;
+  readonly livestock: LivestockApi;
 }
 
 /**
@@ -47,11 +51,13 @@ function createClient(): ImplementedApi {
       return {
         auth: new SupabaseAuthApi(),
         notifications: new SupabaseNotificationApi(),
+        livestock: new SupabaseLivestockApi(),
       };
     case ApiAdapterKind.MOCK:
       return {
         auth: new MockAuthApi(),
         notifications: new MockNotificationApi(currentViewerId),
+        livestock: new MockLivestockApi(),
       };
   }
 }

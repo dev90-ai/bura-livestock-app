@@ -7,7 +7,7 @@
  * it carries more risk.
  */
 
-import { MARKET_ANIMALS } from '@/api/mock/db';
+import { useMarketplace } from '@/features/livestock/useLivestock';
 import { AnimalRow } from '@/components/livestock/AnimalRow';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader, SearchBar } from '@/components/ui/ListKit';
@@ -23,6 +23,8 @@ type Filter = 'ALL' | 'CATTLE' | 'GOAT' | 'SHEEP' | 'CAMEL' | 'VERIFIED' | 'UNDE
 export default function TraderMarket() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+
+  const { data: MARKET_ANIMALS = [], refetch, isRefetching } = useMarketplace();
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');

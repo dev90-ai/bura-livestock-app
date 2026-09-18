@@ -6,7 +6,7 @@
  * can start an outbreak.
  */
 
-import { ALL_ANIMALS } from '@/api/mock/db';
+import { useCountyAnimals } from '@/features/livestock/useLivestock';
 import { AnimalRow } from '@/components/livestock/AnimalRow';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader, SearchBar } from '@/components/ui/ListKit';
@@ -19,32 +19,47 @@ import { FlatList, StyleSheet, View } from 'react-native';
 
 type Filter = 'ALERTS' | 'PENDING' | 'VERIFIED' | 'ALL';
 
+/**
+ * Waiting on a veterinary decision.
+ *
+ * A newly registered animal is UNVERIFIED; PENDING means a check was asked for
+ * explicitly. Both are the officer's work, and matching only PENDING hid every
+ * animal a farmer had just registered — which is exactly how this looked like
+ * data not arriving at all.
+ */
+function awaitingCheck(a: { verificationStatus: VerificationStatus }): boolean {
+  return (
+    a.verificationStatus === VerificationStatus.UNVERIFIED ||
+    a.verificationStatus === VerificationStatus.PENDING
+  );
+}
+
 export default function VetAnimals() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+
+  const { data: animals = [], isLoading, refetch, isRefetching } = useCountyAnimals();
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');
 
   const counts = useMemo(
     () => ({
-      ALL: ALL_ANIMALS.length,
-      ALERTS: ALL_ANIMALS.filter(
+      ALL: animals.length,
+      ALERTS: animals.filter(
         (a) => a.status === AnimalStatus.FLAGGED || a.status === AnimalStatus.STOLEN,
       ).length,
-      PENDING: ALL_ANIMALS.filter(
-        (a) => a.verificationStatus === VerificationStatus.PENDING,
-      ).length,
-      VERIFIED: ALL_ANIMALS.filter(
+      PENDING: animals.filter(awaitingCheck).length,
+      VERIFIED: animals.filter(
         (a) => a.verificationStatus === VerificationStatus.VERIFIED,
       ).length,
     }),
-    [],
+    [animals],
   );
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return ALL_ANIMALS.filter((a) => {
+    return animals.filter((a) => {
       if (needle !== '') {
         const hay = [a.code, a.breedName, a.wardName].filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(needle)) return false;
@@ -53,14 +68,14 @@ export default function VetAnimals() {
         case 'ALERTS':
           return a.status === AnimalStatus.FLAGGED || a.status === AnimalStatus.STOLEN;
         case 'PENDING':
-          return a.verificationStatus === VerificationStatus.PENDING;
+          return awaitingCheck(a);
         case 'VERIFIED':
           return a.verificationStatus === VerificationStatus.VERIFIED;
         case 'ALL':
           return true;
       }
     });
-  }, [query, filter]);
+  }, [animals, query, filter]);
 
   return (
     <View style={styles.root}>
@@ -111,7 +126,7 @@ export default function VetAnimals() {
         ListFooterComponent={
           visible.length > 0 ? (
             <Text variant="caption" color="muted" align="center" style={styles.footer}>
-              {visible.length} of {ALL_ANIMALS.length} animals
+              {visible.length} of {animals.length} animals
             </Text>
           ) : null
         }
