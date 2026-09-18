@@ -11,7 +11,8 @@ import { adminFigures } from '@/features/livestock/dashboardStats';
 import { roleCountsOf, useCountyUsers } from '@/features/users/useUsers';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { useUnreadCount } from '@/features/notifications/useNotifications';
-import { ActivityFeed, SectionHeader } from '@/components/dashboard/Section';
+import { SectionHeader } from '@/components/dashboard/Section';
+import { RecentActivity } from '@/components/dashboard/RecentActivity';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
 import { useProfile } from '@/stores/session';
@@ -100,89 +101,9 @@ export default function AdminDashboard() {
         </View>
 
         <View style={styles.section}>
-          <SectionHeader
-            title={`Users · ${stats.totalUsers}`}
-            actionLabel="Manage"
-            onAction={() => router.push('/(admin)/users')}
-          />
-          <View style={styles.breakdown}>
-            {roleBreakdown.map((row) => (
-              <View key={row.label} style={styles.barRow}>
-                <View style={styles.barIcon}>
-                  <Ionicons
-                    name={row.icon as keyof typeof Ionicons.glyphMap}
-                    size={14}
-                    color={row.color}
-                  />
-                </View>
-                <Text variant="caption" color="secondary" style={styles.barLabel}>
-                  {row.label}
-                </Text>
-                <View style={styles.barTrack}>
-                  <View
-                    style={[
-                      styles.barFill,
-                      {
-                        backgroundColor: row.color,
-                        // Simple proportional bar: a real chart library is
-                        // unnecessary weight for four values.
-                        width: `${Math.max((row.value / maxRole) * 100, 6)}%`,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text variant="captionMedium" tabular style={styles.barValue}>
-                  {row.value}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <SectionHeader
-            title="Audit log"
-            actionLabel="See all"
-            onAction={() => router.push('/(admin)/activity')}
-          />
-          <ActivityFeed
-            items={[
-              {
-                id: '1',
-                icon: 'add-circle',
-                title: 'Ahmed Hassan registered COW-000125',
-                meta: '09:42 · Bura ward',
-                tone: 'default',
-              },
-              {
-                id: '2',
-                icon: 'shield-checkmark',
-                title: 'Dr Omar Hassan verified COW-000125',
-                meta: '10:15 · inspection passed',
-                tone: 'success',
-              },
-              {
-                id: '3',
-                icon: 'chatbubble-ellipses',
-                title: 'Kipande Traders offered KSh 82,000',
-                meta: '12:34 · COW-000125',
-                tone: 'info',
-              },
-              {
-                id: '4',
-                icon: 'swap-horizontal',
-                title: 'Ownership transferred',
-                meta: '14:20 · Ahmed Hassan to Kipande Traders',
-                tone: 'warning',
-              },
-              {
-                id: '5',
-                icon: 'business',
-                title: 'Bura Modern Abattoir received COW-000125',
-                meta: '16:03 · scanned on arrival',
-                tone: 'earth',
-              },
-            ]}
+          <RecentActivity
+            emptyHint="Registrations, inspections and trades across the county will appear here."
+            onSeeAll={() => router.push('/(admin)/activity')}
           />
           <Text variant="caption" color="muted" style={styles.auditNote}>
             The audit log is insert-only. Update and delete are revoked at the database level,

@@ -1,138 +1,73 @@
 /**
- * The demo dataset is a presentation asset, not incidental fixture data.
+ * The app ships with no livestock data.
  *
- * It was deliberately cut from 55 generated animals to 8 hand-written ones so a
- * presenter can point at any row and say what it is. These assertions pin that
- * shape: they fail if someone grows the herd back, and — more usefully — they
- * fail if a status change silently empties a screen, which is the failure mode
- * that does not show up in a typecheck.
+ * It used to carry eight hand-written animals so every screen had something to
+ * show before a backend existed. Once the register went live that became a
+ * defect: a brand-new account looked like it already owned animals, seeded rows
+ * sat in lists beside real ones with nothing to distinguish them, and a
+ * dashboard could report "0 animals" while the feed beneath it named one.
+ *
+ * These assertions stop that coming back. Everything a user sees, a user put
+ * there.
  */
 
-import { ALL_ANIMALS, MARKET_ANIMALS, animalsOf } from '@/api/mock/db';
-import {
-  BATCHES,
-  INSPECTIONS,
-  InspectionState,
-  OFFERS,
-  PROCESSING,
-  ProcessingStage,
-  SALES,
-  USERS,
-  offersFor,
-  salesOf,
-} from '@/api/mock/records';
-import { uid } from '@/api/mock/seed/users';
-import { AnimalStatus, TransactionStatus, UserRole } from '@bura/core';
+import { ALL_ANIMALS, MARKET_ANIMALS } from '@/api/mock/db';
+import { SEEDED_ANIMALS, SEEDED_COUNTERS } from '@/api/mock/seed/animals';
+import { AUDIT, INSPECTIONS, OFFERS, PROCESSING, SALES, BATCHES, USERS } from '@/api/mock/records';
+import { UserRole } from '@bura/core';
 
-const AHMED = uid(1);
-
-describe('accounts', () => {
-  it('holds exactly the five presentation users', () => {
-    expect(USERS.map((u) => u.name).sort()).toEqual([
-      'Ahmed Hassan',
-      'Amina Salim',
-      'Dr Omar Hassan',
-      'Fatuma Noor',
-      'Grace Wanjiku',
-    ]);
+describe('no livestock ships with the app', () => {
+  it('seeds no animals', () => {
+    expect(SEEDED_ANIMALS).toHaveLength(0);
+    expect(ALL_ANIMALS).toHaveLength(0);
   });
 
-  it('no longer carries the removed demo accounts', () => {
-    const names = USERS.map((u) => u.name);
-    expect(names).not.toContain('Halima Abdi');
-    expect(names).not.toContain('Peter Mwangi');
+  it('starts every species code sequence from scratch', () => {
+    expect(Object.keys(SEEDED_COUNTERS)).toHaveLength(0);
   });
 
-  it('has one account per role, with a single farmer', () => {
+  it('shows nothing on the marketplace', () => {
+    expect(MARKET_ANIMALS).toHaveLength(0);
+  });
+
+  it('derives no offers, sales, inspections, processing or batches', () => {
+    expect(OFFERS).toHaveLength(0);
+    expect(SALES).toHaveLength(0);
+    expect(INSPECTIONS).toHaveLength(0);
+    expect(PROCESSING).toHaveLength(0);
+    expect(BATCHES).toHaveLength(0);
+  });
+
+  /**
+   * The audit log is the one screen whose entire value is that it records what
+   * actually happened. Inventing entries there is indefensible.
+   */
+  it('invents no audit entries', () => {
+    expect(AUDIT).toHaveLength(0);
+  });
+});
+
+/**
+ * Sign-in fixtures are a different thing from livestock data.
+ *
+ * They exist so the app can be opened at all with the mock adapter selected,
+ * and they are never shown as county records — the admin console reads real
+ * profiles. Keeping them is what lets the app run with no backend.
+ */
+describe('the mock adapter can still be signed into', () => {
+  it('keeps one account per role', () => {
     const count = (role: UserRole) => USERS.filter((u) => u.role === role).length;
+
     expect(count(UserRole.FARMER)).toBe(1);
     expect(count(UserRole.TRADER)).toBe(1);
     expect(count(UserRole.VET_OFFICER)).toBe(1);
     expect(count(UserRole.PROCESSOR)).toBe(1);
     expect(count(UserRole.ADMIN)).toBe(1);
   });
-});
 
-describe('herd', () => {
-  it('is small enough to talk through', () => {
-    expect(ALL_ANIMALS).toHaveLength(8);
-  });
-
-  it('issues every animal a unique code and id', () => {
-    expect(new Set(ALL_ANIMALS.map((a) => a.code)).size).toBe(ALL_ANIMALS.length);
-    expect(new Set(ALL_ANIMALS.map((a) => a.id)).size).toBe(ALL_ANIMALS.length);
-  });
-
-  it('gives every animal an owner that still exists', () => {
-    const owners = new Set(USERS.map((u) => u.id));
-    for (const animal of ALL_ANIMALS) expect(owners.has(animal.ownerId)).toBe(true);
-  });
-
-  it('resolves a ward for every animal', () => {
-    for (const animal of ALL_ANIMALS) expect(animal.wardName).not.toBeNull();
-  });
-});
-
-describe('what each role page shows', () => {
-  it('shows the farmer a herd of four', () => {
-    expect(animalsOf(AHMED)).toHaveLength(4);
-  });
-
-  it('shows two animals on the marketplace', () => {
-    expect(MARKET_ANIMALS).toHaveLength(2);
-  });
-
-  it('prices everything it puts on the marketplace', () => {
-    for (const animal of MARKET_ANIMALS) {
-      expect(animal.status).toBe(AnimalStatus.AVAILABLE_FOR_SALE);
-      expect(animal.askingPrice).toBeGreaterThan(0);
-    }
-  });
-});
-
-/**
- * The point of the cut was fewer rows, not empty screens. Every list below
- * backs a tab someone will open during the walkthrough.
- */
-describe('no screen is left empty', () => {
-  it('has an open offer, visible to both sides of it', () => {
-    expect(OFFERS.length).toBeGreaterThan(0);
-    expect(offersFor(AHMED).length).toBeGreaterThan(0);
-  });
-
-  it('has a completed sale for the farmer and a purchase for the trader', () => {
-    expect(salesOf(AHMED).length).toBeGreaterThan(0);
-    expect(SALES.filter((s) => s.status === TransactionStatus.COMPLETED).length).toBeGreaterThan(
-      0,
-    );
-    expect(SALES.filter((s) => s.status !== TransactionStatus.COMPLETED).length).toBeGreaterThan(
-      0,
-    );
-  });
-
-  it('has something waiting in the veterinary queue and something already done', () => {
-    const pending = INSPECTIONS.filter(
-      (i) => i.state === InspectionState.REQUESTED || i.state === InspectionState.SCHEDULED,
-    );
-    expect(pending.length).toBeGreaterThan(0);
-    expect(INSPECTIONS.filter((i) => i.state === InspectionState.COMPLETED).length).toBeGreaterThan(
-      0,
-    );
-  });
-
-  it('has an animal at every stage of the processing floor', () => {
-    const atStage = (stage: ProcessingStage) =>
-      PROCESSING.filter((p) => p.stage === stage).length;
-    // AWAITING is the processor's intake screen; COMPLETED is what becomes a batch.
-    expect(atStage(ProcessingStage.AWAITING)).toBeGreaterThan(0);
-    expect(atStage(ProcessingStage.COMPLETED)).toBeGreaterThan(0);
-  });
-
-  it('has a meat batch with a plausible yield', () => {
-    expect(BATCHES.length).toBeGreaterThan(0);
-    for (const batch of BATCHES) {
-      expect(batch.yieldPercent).toBeGreaterThan(20);
-      expect(batch.yieldPercent).toBeLessThan(70);
+  it('reports those accounts as owning nothing', () => {
+    for (const user of USERS) {
+      expect(user.animalCount).toBe(0);
     }
   });
 });

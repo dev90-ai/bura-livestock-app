@@ -10,7 +10,8 @@ import { useCountyAnimals } from '@/features/livestock/useLivestock';
 import { vetFigures } from '@/features/livestock/dashboardStats';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { useUnreadCount } from '@/features/notifications/useNotifications';
-import { ActivityFeed, QuickActions, SectionHeader } from '@/components/dashboard/Section';
+import { QuickActions, SectionHeader } from '@/components/dashboard/Section';
+import { RecentActivity } from '@/components/dashboard/RecentActivity';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
 import { useProfile } from '@/stores/session';
@@ -103,42 +104,9 @@ export default function VetHome() {
         </View>
 
         <View style={styles.section}>
-          <SectionHeader
-            title="Recent activity"
-            actionLabel="See all"
-            onAction={() => router.push('/(vet)/inspections')}
-          />
-          <ActivityFeed
-            items={[
-              {
-                id: '1',
-                icon: 'shield-checkmark',
-                title: 'COW-000124 cleared and verified',
-                meta: 'Ahmed Hassan · Bura ward · 40 minutes ago',
-                tone: 'success',
-              },
-              {
-                id: '2',
-                icon: 'medkit',
-                title: 'FMD vaccination recorded for 12 animals',
-                meta: 'Chewele ward · 2 hours ago',
-                tone: 'info',
-              },
-              {
-                id: '3',
-                icon: 'warning',
-                title: 'GOT-004417 not cleared — under observation',
-                meta: 'Suspected lumpy skin disease · yesterday',
-                tone: 'danger',
-              },
-              {
-                id: '4',
-                icon: 'calendar',
-                title: 'Follow-up inspection due',
-                meta: 'SHP-000982 · tomorrow',
-                tone: 'warning',
-              },
-            ]}
+          <RecentActivity
+            emptyHint="Inspections and verifications you record will appear here."
+            onSeeAll={() => router.push('/(vet)/inspections')}
           />
         </View>
 

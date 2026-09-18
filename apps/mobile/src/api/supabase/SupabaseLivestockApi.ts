@@ -20,6 +20,7 @@ import {
   type Uuid,
 } from '@bura/core';
 import type {
+  ActivityItem,
   HealthRecordRow,
   LivestockApi,
   LivestockRow,
@@ -31,11 +32,11 @@ import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 /**
  * A handle for relations the generated types do not know about yet.
  *
- *  and the three functions below were added after the last type
+ * `animal_rows` and the functions below were added after the last type
  * generation, and regenerating needs either Docker or a Management API token —
  * neither of which is available in every environment this builds in. Narrowing
  * the escape hatch to this one constant keeps the rest of the file checked, and
- * every row that comes back is asserted against  immediately.
+ * every row that comes back is asserted against `ViewRow` immediately.
  *
  * Delete this the moment the types are regenerated.
  */
@@ -267,6 +268,38 @@ export class SupabaseLivestockApi implements LivestockApi {
       return {
         id: typed.id as Uuid,
         eventType: typed.event_type,
+        actorName: typed.profiles?.full_name ?? null,
+        occurredAt: typed.occurred_at,
+      };
+    });
+  }
+
+  async recentActivity(limit = 8): Promise<readonly ActivityItem[]> {
+    // Row level security on traceability_events follows the animal, so this
+    // returns a farmer's own activity, a veterinary officer's county-wide view,
+    // and nothing at all on a fresh account — which is the correct answer.
+    const { data, error } = await db
+      .from('traceability_events')
+      .select(
+        'id, event_type, occurred_at, animals:animal_id (code), profiles:actor_id (full_name)',
+      )
+      .order('occurred_at', { ascending: false })
+      .limit(limit);
+
+    if (error !== null) throw translate(error);
+
+    return (data ?? []).map((row) => {
+      const typed = row as unknown as {
+        id: string;
+        event_type: string;
+        occurred_at: string;
+        animals: { code: string } | null;
+        profiles: { full_name: string } | null;
+      };
+      return {
+        id: typed.id as Uuid,
+        eventType: typed.event_type,
+        animalCode: typed.animals?.code ?? null,
         actorName: typed.profiles?.full_name ?? null,
         occurredAt: typed.occurred_at,
       };

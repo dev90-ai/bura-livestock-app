@@ -6,7 +6,9 @@
  * the whole chain waits on.
  */
 
-import { INSPECTIONS, InspectionState, type InspectionRow } from '@/api/mock/records';
+import { useCountyAnimals } from '@/features/livestock/useLivestock';
+import type { LivestockRow } from '@/api/livestock';
+import { AnimalStatus, VerificationStatus } from '@bura/core';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader, SearchBar } from '@/components/ui/ListKit';
 import { RecordRow } from '@/components/ui/RecordRow';
@@ -23,31 +25,50 @@ export default function VetInspections() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
 
+  const { data: animals = [] } = useCountyAnimals();
+
+  /**
+   * The queue, derived from each animal's own state.
+   *
+   * There is no separate inspection record yet: an animal either awaits a
+   * decision, carries one, or has been rejected. Deriving the queue from the
+   * animal keeps the two from ever disagreeing.
+   */
+  const stateOf = (a: LivestockRow): Filter =>
+    a.status === AnimalStatus.FLAGGED ||
+    a.verificationStatus === VerificationStatus.REJECTED
+      ? 'REJECTED'
+      : a.verificationStatus === VerificationStatus.VERIFIED
+        ? 'COMPLETED'
+        : a.verificationStatus === VerificationStatus.PENDING
+          ? 'SCHEDULED'
+          : 'REQUESTED';
+
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('REQUESTED');
 
   const counts = useMemo(
     () => ({
-      REQUESTED: INSPECTIONS.filter((i) => i.state === InspectionState.REQUESTED).length,
-      SCHEDULED: INSPECTIONS.filter((i) => i.state === InspectionState.SCHEDULED).length,
-      COMPLETED: INSPECTIONS.filter((i) => i.state === InspectionState.COMPLETED).length,
-      REJECTED: INSPECTIONS.filter((i) => i.state === InspectionState.REJECTED).length,
+      REQUESTED: animals.filter((a) => stateOf(a) === 'REQUESTED').length,
+      SCHEDULED: animals.filter((a) => stateOf(a) === 'SCHEDULED').length,
+      COMPLETED: animals.filter((a) => stateOf(a) === 'COMPLETED').length,
+      REJECTED: animals.filter((a) => stateOf(a) === 'REJECTED').length,
     }),
-    [],
+    [animals],
   );
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return INSPECTIONS.filter((i) => {
-      if (i.state !== filter) return false;
+    return animals.filter((a) => {
+      if (stateOf(a) !== filter) return false;
       if (needle === '') return true;
-      const hay = [i.animal.code, i.animal.breedName, i.farmerName, i.animal.wardName]
+      const hay = [a.code, a.breedName, a.ownerName, a.wardName]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
       return hay.includes(needle);
     });
-  }, [query, filter]);
+  }, [animals, query, filter]);
 
   return (
     <View style={styles.root}>
@@ -104,33 +125,37 @@ export default function VetInspections() {
     </View>
   );
 
-  function InspectionListRow({ row }: { row: InspectionRow }) {
+  function InspectionListRow({ row }: { row: LivestockRow }) {
+    const state = stateOf(row);
+
     const tone =
-      row.state === InspectionState.REJECTED
+      state === 'REJECTED'
         ? 'danger'
-        : row.state === InspectionState.COMPLETED
+        : state === 'COMPLETED'
           ? 'success'
-          : row.state === InspectionState.SCHEDULED
+          : state === 'SCHEDULED'
             ? 'info'
             : 'warning';
 
     const icon =
-      row.state === InspectionState.REJECTED
+      state === 'REJECTED'
         ? 'close-circle'
-        : row.state === InspectionState.COMPLETED
+        : state === 'COMPLETED'
           ? 'shield-checkmark'
-          : row.state === InspectionState.SCHEDULED
+          : state === 'SCHEDULED'
             ? 'calendar'
             : 'hourglass';
 
     return (
       <RecordRow
-        title={row.animal.code}
-        subtitle={`${row.animal.breedName ?? ''} · ${row.farmerName}`}
-        meta={row.note ?? `${row.animal.wardName ?? ''} · ${row.whenLabel}`}
+        title={row.code}
+        subtitle={`${row.breedName ?? row.speciesKey} · ${row.ownerName ?? 'Unknown owner'}`}
+        meta={`${row.wardName ?? ''} · registered ${new Date(
+          row.registeredAt,
+        ).toLocaleDateString('en-KE')}`}
         icon={icon}
         tone={tone}
-        onPress={() => router.push(`/animal/${row.animal.code}`)}
+        onPress={() => router.push(`/animal/${row.code}`)}
       />
     );
   }

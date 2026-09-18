@@ -1,16 +1,18 @@
 /**
- * Every role's report must actually contain that role's records.
+ * Every role's report must be a valid document, whether or not there is data.
  *
- * The failure this guards against is not a crash. When the herd lookup stopped
- * matching, the export still produced a valid, well-formed PDF — with headings,
- * a letterhead, and no rows. Nothing threw, because owning no animals is a
- * legitimate state. The only way to catch it is to read the output.
+ * The earlier version of this file asserted that reports contained animals,
+ * which was right while the app shipped a seeded herd. It no longer does: a new
+ * county starts empty, and a report run on day one legitimately has nothing to
+ * list.
+ *
+ * So the assertions moved. A report must still name its role, carry the county
+ * letterhead, keep its tables rectangular, and say plainly that a section is
+ * empty rather than printing a heading with silence underneath.
  */
 
-import { sectionsFor } from '@/features/reports/useReport';
+import { sectionsFor } from '@/features/reports/reportSections';
 import { buildReport } from '@/features/reports/buildReport';
-import { demoOwnerId } from '@/api/mock/identity';
-import { animalsOf } from '@/api/mock/db';
 import {
   AccountStatus,
   Language,
@@ -20,7 +22,6 @@ import {
   type Uuid,
 } from '@bura/core';
 
-/** The five presentation accounts, as they arrive from Supabase: real ids. */
 const ACCOUNTS: readonly { role: Profile['role']; name: string; phone: string }[] = [
   { role: UserRole.FARMER, name: 'Ahmed Hassan', phone: '+254712345678' },
   { role: UserRole.TRADER, name: 'Amina Salim', phone: '+254734567890' },
@@ -32,7 +33,6 @@ const ACCOUNTS: readonly { role: Profile['role']; name: string; phone: string }[
 function signedInAs(index: number): Profile {
   const account = ACCOUNTS[index]!;
   return {
-    // Deliberately an id no fixture uses, which is what Supabase issues.
     id: `9a7c${index}e42-9b7a-4d2e-8f16-7c05a9e3b11${index}` as Uuid,
     role: account.role,
     fullName: account.name,
@@ -49,31 +49,33 @@ function signedInAs(index: number): Profile {
     averageRating: null,
     completedTransactions: 0,
     createdAt: '2026-03-14T09:20:00.000Z',
-    updatedAt: '2026-09-11T06:00:00.000Z',
+    updatedAt: '2026-09-18T06:00:00.000Z',
   };
 }
 
 describe.each(ACCOUNTS.map((a, i) => [a.name, a.role, i] as const))(
   '%s (%s)',
-  (_name, _role, index) => {
+  (name, _role, index) => {
     const profile = signedInAs(index);
     const sections = sectionsFor(profile);
+    const { html, title, fileName } = buildReport({ profile, sections });
 
     it('produces sections', () => {
       expect(sections.length).toBeGreaterThan(0);
     });
 
-    it('has data in them, not just headings', () => {
-      const populated = sections.filter(
-        (s) => (s.rows?.length ?? 0) > 0 || (s.figures?.length ?? 0) > 0,
-      );
-      expect(populated.length).toBeGreaterThan(0);
+    it('is a complete, self-contained document', () => {
+      expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
+      expect(html.trimEnd().endsWith('</html>')).toBe(true);
+      // A printed document must not depend on the network to render.
+      expect(html).not.toMatch(/<(img|link|script)\b/);
     });
 
-    it('lists at least one animal somewhere in the document', () => {
-      const { html } = buildReport({ profile, sections });
-      const codes = html.match(/\b(COW|GOT|SHP|CML|DNK)-\d{6}\b/g) ?? [];
-      expect(codes.length).toBeGreaterThan(0);
+    it('names the role and the person', () => {
+      expect(title.length).toBeGreaterThan(0);
+      expect(html).toContain(name);
+      expect(html).toContain('Tana River County');
+      expect(fileName).toMatch(/\.pdf$/);
     });
 
     it('keeps every table rectangular', () => {
@@ -84,28 +86,28 @@ describe.each(ACCOUNTS.map((a, i) => [a.name, a.role, i] as const))(
         }
       }
     });
+
+    /**
+     * The failure this guards against is a heading with nothing under it and no
+     * explanation — which reads as a broken export rather than an empty county.
+     */
+    it('says so when a section has nothing to list', () => {
+      for (const section of sections) {
+        if (section.columns === undefined) continue;
+        if ((section.rows?.length ?? 0) > 0) continue;
+        expect(section.emptyNote ?? '').not.toBe('');
+      }
+    });
   },
 );
 
-describe('the farmer report specifically', () => {
-  const profile = signedInAs(0);
-
-  it('contains every animal in the signed-in farmer’s herd', () => {
-    const herd = animalsOf(demoOwnerId(profile));
-    expect(herd.length).toBeGreaterThan(0);
-
+describe('an empty county', () => {
+  it('still renders a farmer report rather than failing', () => {
+    const profile = signedInAs(0);
     const { html } = buildReport({ profile, sections: sectionsFor(profile) });
-    for (const animal of herd) {
-      expect(html).toContain(animal.code);
-    }
-  });
 
-  it('reports a herd size that matches the inventory it lists', () => {
-    const sections = sectionsFor(profile);
-    const summary = sections.find((s) => s.heading === 'Herd summary');
-    const inventory = sections.find((s) => s.heading === 'Livestock inventory');
-
-    const stated = summary?.figures?.find((f) => f.label === 'Animals')?.value;
-    expect(stated).toBe(String(inventory?.rows?.length ?? 0));
+    expect(html).toContain('Herd summary');
+    // No animal codes, because there are no animals.
+    expect(html).not.toMatch(/\b(COW|GOT|SHP|CML|DNK)-\d{6}\b/);
   });
 });

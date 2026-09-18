@@ -23,6 +23,7 @@ import {
   type Uuid,
 } from '@bura/core';
 import type {
+  ActivityItem,
   HealthRecordRow,
   LivestockApi,
   LivestockRow,
@@ -239,6 +240,30 @@ export class MockLivestockApi implements LivestockApi {
         occurredAt: animal.registeredAt,
       },
     ];
+  }
+
+  async recentActivity(limit = 8): Promise<readonly ActivityItem[]> {
+    await delay(120);
+
+    // Only what has actually happened in this session. A fresh account has
+    // no history, and inventing one would be the very thing this replaced.
+    const items: ActivityItem[] = [];
+    for (const [animalId, events] of trace.entries()) {
+      const animal = find(animalId as Uuid);
+      for (const event of events) {
+        items.push({
+          id: event.id,
+          eventType: event.eventType,
+          animalCode: animal?.code ?? null,
+          actorName: event.actorName,
+          occurredAt: event.occurredAt,
+        });
+      }
+    }
+
+    return items
+      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+      .slice(0, limit);
   }
 
   async healthOf(animalId: Uuid): Promise<readonly HealthRecordRow[]> {

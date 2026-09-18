@@ -82,6 +82,24 @@ export interface LivestockApi {
 
   traceOf(animalId: Uuid): Promise<readonly TraceEvent[]>;
   healthOf(animalId: Uuid): Promise<readonly HealthRecordRow[]>;
+
+  /**
+   * What has happened recently, across the animals the caller may see.
+   *
+   * Feeds the dashboards. These used to be hardcoded strings naming animals
+   * that never existed, which read as real activity on an otherwise empty
+   * account — so this returns nothing until something actually happens.
+   */
+  recentActivity(limit?: number): Promise<readonly ActivityItem[]>;
+}
+
+/** A traceability event with enough context to render one dashboard row. */
+export interface ActivityItem {
+  readonly id: Uuid;
+  readonly eventType: string;
+  readonly animalCode: string | null;
+  readonly actorName: string | null;
+  readonly occurredAt: string;
 }
 
 /** Counts the dashboards render, derived from one fetch rather than several. */

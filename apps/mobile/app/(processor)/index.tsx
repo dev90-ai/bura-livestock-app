@@ -9,7 +9,8 @@ import { useCountyAnimals } from '@/features/livestock/useLivestock';
 import { processorFigures } from '@/features/livestock/dashboardStats';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { useUnreadCount } from '@/features/notifications/useNotifications';
-import { ActivityFeed, QuickActions, SectionHeader } from '@/components/dashboard/Section';
+import { QuickActions, SectionHeader } from '@/components/dashboard/Section';
+import { RecentActivity } from '@/components/dashboard/RecentActivity';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
 import { useProfile } from '@/stores/session';
@@ -105,70 +106,9 @@ export default function ProcessorHome() {
         </View>
 
         <View style={styles.section}>
-          <SectionHeader title="Traceability" />
-          <View style={styles.chain}>
-            <Text variant="caption" color="secondary" style={styles.chainIntro}>
-              Every batch resolves to exactly one source animal, and back to the farmer who
-              raised it.
-            </Text>
-
-            {CHAIN.map((step, index) => (
-              <View key={step.label} style={styles.chainStep}>
-                <View style={styles.chainRail}>
-                  <View
-                    style={[styles.chainDot, { backgroundColor: theme.colors.processing }]}
-                  >
-                    <Ionicons
-                      name={step.icon as keyof typeof Ionicons.glyphMap}
-                      size={12}
-                      color={theme.colors.textOnAction}
-                    />
-                  </View>
-                  {index < CHAIN.length - 1 && <View style={styles.chainLine} />}
-                </View>
-                <View style={styles.chainText}>
-                  <Text variant="bodyMedium" tabular>
-                    {step.label}
-                  </Text>
-                  <Text variant="caption" color="secondary">
-                    {step.caption}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <SectionHeader
-            title="Recent activity"
-            actionLabel="See all"
-            onAction={() => router.push('/(processor)/processing')}
-          />
-          <ActivityFeed
-            items={[
-              {
-                id: '1',
-                icon: 'enter',
-                title: 'COW-000125 received and confirmed',
-                meta: '320 kg · ante-mortem passed · 08:14',
-                tone: 'earth',
-              },
-              {
-                id: '2',
-                icon: 'cube',
-                title: 'Batch MB-000845 created',
-                meta: '210 kg · 65.6% yield · 09:42',
-                tone: 'success',
-              },
-              {
-                id: '3',
-                icon: 'send',
-                title: 'MB-000842 dispatched',
-                meta: 'Malindi butchery · yesterday',
-                tone: 'info',
-              },
-            ]}
+          <RecentActivity
+            emptyHint="Animals received and batches produced will appear here."
+            onSeeAll={() => router.push('/(processor)/processing')}
           />
         </View>
       </ScrollView>

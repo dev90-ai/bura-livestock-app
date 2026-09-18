@@ -338,95 +338,14 @@ export interface AuditRow {
  * Insert-only in the real system: update and delete are revoked at the
  * database level, so not even an administrator can rewrite this.
  */
-export const AUDIT: readonly AuditRow[] = [
-  {
-    id: 'a1',
-    time: '16:03',
-    actor: 'Fatuma Noor',
-    role: UserRole.PROCESSOR,
-    action: 'Received animal at facility',
-    subject: 'COW-000002 · Bura Modern Abattoir',
-    tone: 'earth',
-  },
-  {
-    id: 'a2',
-    time: '14:20',
-    actor: 'Ahmed Hassan',
-    role: UserRole.FARMER,
-    action: 'Accepted offer',
-    subject: 'COW-000002 · KSh 115,500',
-    tone: 'success',
-  },
-  {
-    id: 'a3',
-    time: '12:34',
-    actor: 'Amina Salim',
-    role: UserRole.TRADER,
-    action: 'Placed offer',
-    subject: 'COW-000002 · KSh 115,500',
-    tone: 'info',
-  },
-  {
-    id: 'a4',
-    time: '10:15',
-    actor: 'Dr Omar Hassan',
-    role: UserRole.VET_OFFICER,
-    action: 'Verified animal health',
-    subject: 'COW-000002 · inspection passed',
-    tone: 'success',
-  },
-  {
-    id: 'a5',
-    time: '09:42',
-    actor: 'Ahmed Hassan',
-    role: UserRole.FARMER,
-    action: 'Registered animal',
-    subject: 'COW-000002 · Chewele ward',
-    tone: 'default',
-  },
-  {
-    id: 'a6',
-    time: '09:10',
-    actor: 'Grace Wanjiku',
-    role: UserRole.ADMIN,
-    action: 'Approved business verification',
-    subject: 'Kipande Traders Ltd',
-    tone: 'success',
-  },
-  {
-    id: 'a7',
-    time: '08:55',
-    actor: 'Dr Omar Hassan',
-    role: UserRole.VET_OFFICER,
-    action: 'Scheduled inspection',
-    subject: 'CML-000001 · movement permit',
-    tone: 'warning',
-  },
-  {
-    id: 'a8',
-    time: '08:31',
-    actor: 'Amina Salim',
-    role: UserRole.TRADER,
-    action: 'Requested movement permit',
-    subject: 'CML-000001 · Hirimani to Hola',
-    tone: 'warning',
-  },
-  {
-    id: 'a9',
-    time: '07:58',
-    actor: 'Amina Salim',
-    role: UserRole.TRADER,
-    action: 'Submitted business documents',
-    subject: 'Kipande Traders Ltd',
-    tone: 'info',
-  },
-  {
-    id: 'a10',
-    time: '07:12',
-    actor: 'Fatuma Noor',
-    role: UserRole.PROCESSOR,
-    action: 'Created meat batch',
-    subject: 'MB-000800 · from SHP-000002',
-    tone: 'earth',
-  },
-];
+/**
+ * The audit log.
+ *
+ * Empty. It used to hold ten invented entries naming animals and actions that
+ * never happened, which is indefensible on an audit screen — the one place in
+ * the system whose entire value is that it records what actually occurred.
+ *
+ * Real entries come from , written by the database
+ * functions that perform each act.
+ */
+export const AUDIT: readonly AuditRow[] = [];

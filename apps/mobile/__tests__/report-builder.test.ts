@@ -7,8 +7,9 @@
  */
 
 import { ANIMAL_COLUMNS, animalRow, buildReport, formatAge, formatMoney } from '@/features/reports/buildReport';
-import { ALL_ANIMALS, animalsOf } from '@/api/mock/db';
+import { animalsOf } from '@/api/mock/db';
 import { demoOwnerId } from '@/api/mock/identity';
+import type { LivestockRow } from '@/api/livestock';
 import {
   AccountStatus,
   Language,
@@ -40,6 +41,28 @@ function profileOf(role: Profile['role'], fullName = 'Ahmed Hassan'): Profile {
   };
 }
 
+/** One animal, constructed for the test. Nothing is seeded any more. */
+const sampleAnimal: LivestockRow = {
+  id: 'an1ma100-0000-4000-8000-000000000001' as Uuid,
+  code: 'GOT-000001' as LivestockRow['code'],
+  ownerId: 'u5e70000-0000-4000-8000-000000000001' as Uuid,
+  ownerName: 'Ahmed Hassan',
+  speciesKey: 'GOAT',
+  breedName: 'Galla',
+  sex: 'MALE' as LivestockRow['sex'],
+  status: 'AVAILABLE_FOR_SALE' as LivestockRow['status'],
+  verificationStatus: VerificationStatus.VERIFIED,
+  estimatedAgeMonths: 32,
+  weightKg: 41,
+  primaryPhotoUrl: null,
+  wardName: 'Chewele',
+  locationId: null,
+  colourMarkings: 'White with brown head',
+  distinguishingFeatures: null,
+  askingPrice: 17500,
+  registeredAt: '2026-09-01T06:00:00.000Z',
+  verifiedAt: null,
+};
 describe('report document', () => {
   it('names the file after the role and the day', () => {
     const report = buildReport({ profile: profileOf(UserRole.FARMER), sections: [] });
@@ -85,10 +108,10 @@ describe('report document', () => {
   it('renders a table when there are rows and a note when there are none', () => {
     const withRows = buildReport({
       profile: profileOf(UserRole.FARMER),
-      sections: [{ heading: 'Herd', columns: [...ANIMAL_COLUMNS], rows: [animalRow(ALL_ANIMALS[0]!)] }],
+      sections: [{ heading: 'Herd', columns: [...ANIMAL_COLUMNS], rows: [animalRow(sampleAnimal)] }],
     });
     expect(withRows.html).toContain('<table>');
-    expect(withRows.html).toContain(ALL_ANIMALS[0]!.code);
+    expect(withRows.html).toContain(sampleAnimal.code);
 
     const empty = buildReport({
       profile: profileOf(UserRole.FARMER),
@@ -117,47 +140,32 @@ describe('report document', () => {
 });
 
 /**
- * The report must contain the user's actual records.
+ * A signed-in account still resolves to its own records.
  *
- * This is the regression that shipped: auth moved to Supabase while the herd
- * stayed keyed by fixture ids, so every owner-scoped lookup matched nothing and
- * the document came out with headings and no rows. An empty herd is a legal
- * state, so nothing threw — only reading the output catches it.
+ * The bridge from a Supabase account id to demo data is what kept the mock
+ * adapter usable after auth moved. Nothing is seeded now, so the assertion is
+ * about the resolution itself rather than about rows coming back.
  */
-describe('owner-scoped data reaches the document', () => {
+describe('owner resolution', () => {
   const supabaseProfile: Profile = {
     ...profileOf(UserRole.FARMER),
-    // A real Supabase account id, which matches no fixture.
     id: '3f8c1e42-9b7a-4d2e-8f16-7c05a9e3b114' as Uuid,
     phone: '+254712345678',
   };
 
-  it('resolves a signed-in account to its demo records by phone', () => {
-    const resolved = demoOwnerId(supabaseProfile);
-    expect(resolved).not.toBe(supabaseProfile.id);
-    expect(animalsOf(resolved).length).toBeGreaterThan(0);
+  it('maps a signed-in account to its fixture counterpart by phone', () => {
+    expect(demoOwnerId(supabaseProfile)).not.toBe(supabaseProfile.id);
   });
 
-  it('puts every animal the farmer owns into the report', () => {
-    const ownerId = demoOwnerId(supabaseProfile);
-    const herd = animalsOf(ownerId);
-    expect(herd.length).toBeGreaterThan(0);
-
-    const { html } = buildReport({
-      profile: supabaseProfile,
-      sections: [{ heading: 'Livestock', columns: [...ANIMAL_COLUMNS], rows: herd.map(animalRow) }],
-    });
-
-    for (const animal of herd) expect(html).toContain(animal.code);
-    expect(html).toContain('<table>');
-  });
-
-  it('falls back to the account id when there is no demo counterpart', () => {
+  it('falls back to the account id when there is no counterpart', () => {
     const stranger: Profile = { ...supabaseProfile, phone: '+254700000000' };
     expect(demoOwnerId(stranger)).toBe(stranger.id);
   });
-});
 
+  it('reports an empty herd, because nothing is seeded', () => {
+    expect(animalsOf(demoOwnerId(supabaseProfile))).toHaveLength(0);
+  });
+});
 describe('formatting', () => {
   it('formats money as Kenyan shillings', () => {
     expect(formatMoney(89000)).toBe('KSh 89,000');
@@ -171,8 +179,6 @@ describe('formatting', () => {
   });
 
   it('produces one cell per animal column', () => {
-    for (const animal of ALL_ANIMALS) {
-      expect(animalRow(animal)).toHaveLength(ANIMAL_COLUMNS.length);
-    }
+    expect(animalRow(sampleAnimal)).toHaveLength(ANIMAL_COLUMNS.length);
   });
 });

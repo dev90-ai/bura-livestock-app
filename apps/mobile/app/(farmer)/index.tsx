@@ -10,7 +10,8 @@ import { farmerActivity } from '@/api/mock/db';
 import { useMyAnimals } from '@/features/livestock/useLivestock';
 import { farmerFigures } from '@/features/livestock/dashboardStats';
 import { useDemoOwnerId } from '@/api/mock/identity';
-import { ActivityFeed, QuickActions, SectionHeader } from '@/components/dashboard/Section';
+import { QuickActions, SectionHeader } from '@/components/dashboard/Section';
+import { RecentActivity } from '@/components/dashboard/RecentActivity';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { StatCard } from '@/components/ui/StatCard';
@@ -127,28 +128,10 @@ export default function FarmerHome() {
         )}
 
         <View style={styles.section}>
-          <SectionHeader
-            title="Recent activity"
-            actionLabel="See all"
-            onAction={() => router.push('/(farmer)/sales')}
+          <RecentActivity
+            emptyHint="Animals you register and their inspections will appear here."
+            onSeeAll={() => router.push('/(farmer)/livestock')}
           />
-          {activity.length > 0 ? (
-            <ActivityFeed
-              items={activity.map((row) => ({
-                id: row.id,
-                icon: row.icon as never,
-                title: row.title,
-                meta: row.meta,
-                tone: row.tone,
-              }))}
-            />
-          ) : (
-            <View style={styles.emptyFeed}>
-              <Text variant="body" color="secondary">
-                Nothing yet. Register your first animal to get started.
-              </Text>
-            </View>
-          )}
         </View>
       </ScrollView>
     </View>
