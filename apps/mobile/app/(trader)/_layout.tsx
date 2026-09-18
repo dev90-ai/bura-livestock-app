@@ -1,8 +1,14 @@
 /**
- * Trader shell — Home | Market | [Scan] | Purchases | Profile.
+ * Trader shell — Home | Market | [Scan] | Stock | Purchases | Profile.
  *
  * Scan is the raised centre action: a trader stands beside the animal and
  * checks the tag against the record before any money moves.
+ *
+ * Stock is what a trader is holding and can sell on. It is a tab of its own
+ * rather than a section of Purchases because the two answer different
+ * questions — "what did I buy" against "what can I sell" — and folding them
+ * together is what left the trader with no way to put livestock back on the
+ * market at all.
  */
 
 import { ScanButton, TabBarSurface, TabButton } from '@/components/navigation/TabBar';
@@ -32,6 +38,15 @@ export default function TraderLayout() {
 
           <TabTrigger name="scan" href="/(trader)/scan" asChild>
             <ScanButton accent={A} />
+          </TabTrigger>
+
+          <TabTrigger name="stock" href="/(trader)/stock" asChild>
+            <TabButton
+              accent={A}
+              icon="cube-outline"
+              iconActive="cube"
+              labelKey="nav.myStock"
+            />
           </TabTrigger>
 
           <TabTrigger name="purchases" href="/(trader)/purchases" asChild>

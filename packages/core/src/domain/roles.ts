@@ -112,7 +112,7 @@ const FARMER: RoleSpec = {
 };
 
 /**
- * Trader -- Home | Market | [Scan] | Purchases | Profile.
+ * Trader -- Home | Market | [Scan] | Stock | Purchases | Profile.
  *
  * Scan is central: a trader stands beside the animal and checks the tag against
  * the record before any money moves. That is the moment the platform exists for.
@@ -152,6 +152,17 @@ const TRADER: RoleSpec = {
       iconActive: 'qr-code',
       labelKey: 'nav.scan',
       isCentre: true,
+    },
+    // What the trader is holding and can sell on. Separate from purchases
+    // because the two answer different questions -- "what did I buy" against
+    // "what can I sell" -- and having only the first left a trader unable to
+    // put livestock back on the market at all.
+    {
+      name: 'stock',
+      segment: 'stock',
+      icon: 'cube-outline',
+      iconActive: 'cube',
+      labelKey: 'nav.myStock',
     },
     {
       name: 'purchases',

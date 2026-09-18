@@ -20,6 +20,7 @@ import ProcessorLayout from '../app/(processor)/_layout';
 import TraderLayout from '../app/(trader)/_layout';
 import VetLayout from '../app/(vet)/_layout';
 import { TabList, TabSlot, TabTrigger } from 'expo-router/ui';
+import { UserRole, roleSpec } from '@bura/core';
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 interface TriggerProps {
@@ -54,41 +55,56 @@ function triggersOf(tabList: ReactElement): ReactElement[] {
 }
 
 /** Every role shell, with the tab order its spec calls for. */
+/**
+ * The tab names a role is meant to have, taken from the role spec itself.
+ *
+ * This used to be a hardcoded list beside each layout, which meant the test
+ * claiming to check "its role spec" was really checking a second copy of it —
+ * and adding a tab to the spec and the shell still failed here until somebody
+ * remembered to edit a third place.
+ */
+const tabsOf = (role: UserRole): readonly string[] =>
+  roleSpec(role).tabs.map((tab) => tab.name);
+
+/** Whether the spec asks for a raised centre action. */
+const hasCentre = (role: UserRole): boolean =>
+  roleSpec(role).tabs.some((tab) => tab.isCentre === true);
+
 const LAYOUTS = [
   {
     name: 'farmer',
     Layout: FarmerLayout,
     group: '(farmer)',
-    expected: ['home', 'livestock', 'marketplace', 'sales', 'profile'],
-    centreScan: false,
+    expected: tabsOf(UserRole.FARMER),
+    centreScan: hasCentre(UserRole.FARMER),
   },
   {
     name: 'trader',
     Layout: TraderLayout,
     group: '(trader)',
-    expected: ['home', 'market', 'scan', 'purchases', 'profile'],
-    centreScan: true,
+    expected: tabsOf(UserRole.TRADER),
+    centreScan: hasCentre(UserRole.TRADER),
   },
   {
     name: 'vet',
     Layout: VetLayout,
     group: '(vet)',
-    expected: ['home', 'inspections', 'scan', 'animals', 'profile'],
-    centreScan: true,
+    expected: tabsOf(UserRole.VET_OFFICER),
+    centreScan: hasCentre(UserRole.VET_OFFICER),
   },
   {
     name: 'processor',
     Layout: ProcessorLayout,
     group: '(processor)',
-    expected: ['home', 'receive', 'processing', 'batches', 'profile'],
-    centreScan: false,
+    expected: tabsOf(UserRole.PROCESSOR),
+    centreScan: hasCentre(UserRole.PROCESSOR),
   },
   {
     name: 'admin',
     Layout: AdminLayout,
     group: '(admin)',
-    expected: ['dashboard', 'users', 'livestock', 'activity', 'more'],
-    centreScan: false,
+    expected: tabsOf(UserRole.ADMIN),
+    centreScan: hasCentre(UserRole.ADMIN),
   },
 ] as const;
 
