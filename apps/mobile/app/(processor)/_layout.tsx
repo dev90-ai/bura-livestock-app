@@ -21,6 +21,15 @@ export default function ProcessorLayout() {
             <TabButton accent={A} icon="home-outline" iconActive="home" labelKey="nav.home" />
           </TabTrigger>
 
+          <TabTrigger name="market" href="/(processor)/market" asChild>
+            <TabButton
+              accent={A}
+              icon="storefront-outline"
+              iconActive="storefront"
+              labelKey="nav.market"
+            />
+          </TabTrigger>
+
           <TabTrigger name="receive" href="/(processor)/receive" asChild>
             <TabButton
               accent={A}

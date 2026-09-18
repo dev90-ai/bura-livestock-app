@@ -126,7 +126,7 @@ export default function ProcessorReceive() {
             title="Nothing to book in"
             description="Animals you buy on the marketplace appear here once the seller hands them over. Book one in to start its processing record."
             actionLabel="Browse the marketplace"
-            onAction={() => router.push('/(processor)')}
+            onAction={() => router.push('/(processor)/market')}
           />
         }
       />

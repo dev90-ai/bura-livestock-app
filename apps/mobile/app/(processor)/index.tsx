@@ -94,7 +94,7 @@ export default function ProcessorHome() {
           }
           caption={
             stats.awaitingProcessing === 0
-              ? 'Nothing in the building. Book in what you have bought.'
+              ? 'Nothing in the building. Buy livestock, then book it in.'
               : `${withVet} with the vet · ${readyToSlaughter + readyToBatch} ready for you`
           }
           live={live}
@@ -167,10 +167,10 @@ export default function ProcessorHome() {
                 onPress: () => router.push('/(processor)/receive'),
               },
               {
-                key: 'batches',
-                label: 'Batches',
-                icon: 'cube',
-                onPress: () => router.push('/(processor)/batches'),
+                key: 'market',
+                label: 'Buy livestock',
+                icon: 'storefront',
+                onPress: () => router.push('/(processor)/market'),
               },
             ]}
           />

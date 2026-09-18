@@ -231,7 +231,7 @@ const VET_OFFICER: RoleSpec = {
 };
 
 /**
- * Processor -- Home | Receive | Processing | Batches | Profile.
+ * Processor -- Home | Market | Receive | Processing | Batches | Profile.
  *
  * Scanning happens inside Receive rather than as a separate tab, because for a
  * processor the scan is the first step of an arrival, not a standalone action.
@@ -256,6 +256,16 @@ const PROCESSOR: RoleSpec = {
       icon: 'home-outline',
       iconActive: 'home',
       labelKey: 'nav.home',
+    },
+    // A processor buys on the same terms as a trader, and the database has
+    // always allowed it. Without this tab they were told they could buy direct
+    // from a farmer and had nowhere in the app to do it.
+    {
+      name: 'market',
+      segment: 'market',
+      icon: 'storefront-outline',
+      iconActive: 'storefront',
+      labelKey: 'nav.market',
     },
     {
       name: 'receive',
