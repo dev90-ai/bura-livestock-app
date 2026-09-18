@@ -1,13 +1,15 @@
 /**
- * Processor — meat batches.
+ * Meat batches.
  *
- * Each batch carries a code issued by the database and the animal it came
- * from. That pairing is the whole traceability claim: a butcher holding a box
- * marked BRA-B-000042 can be told which animal, which farmer and which ward it
- * came from.
+ * Lives outside the processor tab group on purpose. A headless Tabs navigator
+ * only registers screens declared as triggers, so a route left inside the
+ * group but off the tab list is simply unreachable — and the processor needed
+ * that tab for trading. Pushed from the dashboard instead, which also covers
+ * the tab bar, as a detail screen should.
  *
- * Dispatch is the last event the platform can witness. After it the meat is in
- * somebody else's hands and only the code on the box carries the history.
+ * Each batch carries a database-issued code and the animal it came from. That
+ * pairing is the traceability claim: a butcher holding a box marked
+ * BRA-B-000042 can be told which animal, which farmer and which ward.
  */
 
 import { Button } from '@/components/ui/Button';
@@ -53,6 +55,7 @@ export default function ProcessorBatches() {
     <View style={styles.root}>
       <ScreenHeader
         title="Batches"
+        onBack={() => router.back()}
         subtitle={
           groups.inStore.length === 0
             ? 'Nothing in store'

@@ -104,7 +104,7 @@ export default function ProcessorHome() {
             {
               label: 'Batches',
               value: stats.meatBatches,
-              onPress: () => router.push('/(processor)/batches'),
+              onPress: () => router.push('/batches'),
             },
             { label: 'Slaughtered today', value: stats.processedToday },
           ]}
@@ -142,7 +142,7 @@ export default function ProcessorHome() {
               count: toDispatch,
               icon: 'send-outline',
               tone: 'info',
-              onPress: () => router.push('/(processor)/batches'),
+              onPress: () => router.push('/batches'),
             },
             {
               key: 'vet',
@@ -193,7 +193,7 @@ export default function ProcessorHome() {
               value={stats.meatBatches}
               icon="cube"
               tone="earth"
-              onPress={() => router.push('/(processor)/batches')}
+              onPress={() => router.push('/batches')}
             />
           </View>
         </View>

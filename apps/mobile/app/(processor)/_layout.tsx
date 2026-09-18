@@ -1,5 +1,5 @@
 /**
- * Meat processor shell — Home | Receive | Processing | Batches | Profile.
+ * Meat processor shell — Home | Market | Receive | Processing | Purchases | Profile.
  *
  * No centre scan tab: for a processor the scan is the first step of an arrival,
  * so it lives inside Receive rather than standing on its own.
@@ -48,12 +48,12 @@ export default function ProcessorLayout() {
             />
           </TabTrigger>
 
-          <TabTrigger name="batches" href="/(processor)/batches" asChild>
+          <TabTrigger name="purchases" href="/(processor)/purchases" asChild>
             <TabButton
               accent={A}
-              icon="cube-outline"
-              iconActive="cube"
-              labelKey="nav.batches"
+              icon="bag-handle-outline"
+              iconActive="bag-handle"
+              labelKey="nav.purchases"
             />
           </TabTrigger>
 

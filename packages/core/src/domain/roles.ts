@@ -231,7 +231,11 @@ const VET_OFFICER: RoleSpec = {
 };
 
 /**
- * Processor -- Home | Market | Receive | Processing | Batches | Profile.
+ * Processor -- Home | Market | Receive | Processing | Purchases | Profile.
+ *
+ * Batches is reached from the dashboard rather than the tab bar. Six tabs is
+ * the ceiling, and a processor trades far more often than they review a list
+ * of finished meat.
  *
  * Scanning happens inside Receive rather than as a separate tab, because for a
  * processor the scan is the first step of an arrival, not a standalone action.
@@ -282,11 +286,11 @@ const PROCESSOR: RoleSpec = {
       labelKey: 'nav.processing',
     },
     {
-      name: 'batches',
-      segment: 'batches',
-      icon: 'cube-outline',
-      iconActive: 'cube',
-      labelKey: 'nav.batches',
+      name: 'purchases',
+      segment: 'purchases',
+      icon: 'bag-handle-outline',
+      iconActive: 'bag-handle',
+      labelKey: 'nav.purchases',
     },
     {
       name: 'profile',
