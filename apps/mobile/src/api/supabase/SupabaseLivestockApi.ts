@@ -62,13 +62,14 @@ interface ViewRow {
   verified_at: string | null;
   registered_at: string;
   owner_name: string | null;
+  sale_agreed: boolean | null;
 }
 
 const COLUMNS =
   'id, code, owner_id, species_key, breed_name, sex, status, verification_status,' +
   ' estimated_age_months, weight_kg, colour_markings, distinguishing_features,' +
   ' primary_photo_url, asking_price, location_id, ward_name, verified_at,' +
-  ' registered_at, owner_name';
+  ' registered_at, owner_name, sale_agreed';
 
 /** Postgres numerics arrive as strings; a price rendered as "17500.00" is wrong. */
 function num(value: number | string | null): number | null {
@@ -98,6 +99,7 @@ function toRow(row: ViewRow): LivestockRow {
     askingPrice: num(row.asking_price),
     registeredAt: row.registered_at,
     verifiedAt: row.verified_at,
+    saleAgreed: row.sale_agreed === true,
   };
 }
 
@@ -114,6 +116,14 @@ function translate(error: PostgrestError): ApiError {
   }
   if (error.code === '22023' || error.code === '23514') {
     return new ApiError(ApiErrorCode.VALIDATION_FAILED, message);
+  }
+  // The one-live-sale-per-animal index. Two sellers accepting at the same
+  // instant still race, and the index decides; this is what the loser reads.
+  if (error.code === '23505' && message.includes('transactions_one_live_per_animal')) {
+    return new ApiError(
+      ApiErrorCode.CONFLICT,
+      'This animal is already sold. Another offer on it was accepted first.',
+    );
   }
   return new ApiError(ApiErrorCode.SERVER_ERROR, message, { retryable: true });
 }

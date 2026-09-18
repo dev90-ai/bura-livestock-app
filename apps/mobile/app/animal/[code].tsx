@@ -105,7 +105,9 @@ export default function AnimalDetail() {
   // anyone else, so this only decides whether the button is worth showing.
   const isBuyerRole =
     profile?.role === UserRole.TRADER || profile?.role === UserRole.PROCESSOR;
-  const canBid = isBuyerRole && !isOwner && listed && verified;
+  // An animal whose sale is agreed is still visible — a buyer deciding whether
+  // to wait wants to see it — but it takes no more offers.
+  const canBid = isBuyerRole && !isOwner && listed && verified && !animal.saleAgreed;
 
   /** The caller's own offer still in play, if they have one. */
   const myLiveOffer = negotiation.find(
@@ -358,6 +360,12 @@ export default function AnimalDetail() {
                   : `The seller is asking KSh ${animal.askingPrice.toLocaleString()}.`}
               </Text>
             </>
+          )}
+
+          {isBuyerRole && !isOwner && listed && verified && animal.saleAgreed && (
+            <Text variant="caption" color="warning" align="center">
+              This animal is already sold. The seller has accepted another offer.
+            </Text>
           )}
 
           {canReceive && (

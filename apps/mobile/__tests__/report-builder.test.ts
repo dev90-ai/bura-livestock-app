@@ -62,6 +62,7 @@ const sampleAnimal: LivestockRow = {
   askingPrice: 17500,
   registeredAt: '2026-09-01T06:00:00.000Z',
   verifiedAt: null,
+  saleAgreed: false,
 };
 describe('report document', () => {
   it('names the file after the role and the day', () => {

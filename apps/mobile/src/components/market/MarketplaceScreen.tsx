@@ -122,7 +122,7 @@ export function MarketplaceScreen({ subtitle, hint }: MarketplaceScreenProps) {
         keyExtractor={(a) => a.id}
         renderItem={({ item }) => (
           <AnimalRow
-            animal={{ ...item, price: item.askingPrice }}
+            animal={{ ...item, price: item.askingPrice, saleAgreed: item.saleAgreed }}
             onPress={() => router.push(`/animal/${item.code}`)}
           />
         )}

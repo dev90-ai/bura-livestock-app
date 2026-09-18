@@ -22,6 +22,14 @@ export interface LivestockRow extends AnimalSummary {
   readonly askingPrice: number | null;
   readonly registeredAt: string;
   readonly verifiedAt: string | null;
+  /**
+   * An offer has been accepted and the sale has not finished.
+   *
+   * Shown on the marketplace so a rival buyer does not waste an offer on an
+   * animal that is already spoken for. It says nothing about who agreed it or
+   * for how much — a boolean is all that leaks.
+   */
+  readonly saleAgreed: boolean;
 }
 
 export interface RegisterAnimalInput {

@@ -39,6 +39,14 @@ export interface AnimalRowData {
   readonly primaryPhotoUrl: string | null;
   /** Shown on the right when the animal is listed. */
   readonly price?: number | null;
+  /**
+   * The seller has accepted an offer and the sale is not finished.
+   *
+   * Shown so a rival buyer does not waste an offer on an animal that is
+   * already spoken for — which, before this, ended in the seller being handed
+   * a database constraint name.
+   */
+  readonly saleAgreed?: boolean;
 }
 
 /** "3y 4m" reads faster than "40 months" when comparing animals. */
@@ -147,7 +155,20 @@ export function AnimalRow({
         </View>
       </View>
 
-      {animal.price != null ? (
+      {animal.saleAgreed === true ? (
+        <View style={styles.priceCol}>
+          <View style={styles.soldChip}>
+            <Text variant="micro" color="danger">
+              SOLD
+            </Text>
+          </View>
+          {animal.price != null && (
+            <Text variant="caption" color="muted" numberOfLines={1}>
+              KSh {animal.price.toLocaleString()}
+            </Text>
+          )}
+        </View>
+      ) : animal.price != null ? (
         <View style={styles.priceCol}>
           <Text variant="numeric" tabular numberOfLines={1}>
             {animal.price.toLocaleString()}
@@ -194,5 +215,11 @@ const createStyles = (theme: Theme) =>
       gap: theme.spacing.sm,
       marginTop: 1,
     },
-    priceCol: { alignItems: 'flex-end' },
+    priceCol: { alignItems: 'flex-end', gap: theme.spacing.xxs },
+    soldChip: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 2,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.dangerTint,
+    },
   });

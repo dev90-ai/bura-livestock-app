@@ -68,6 +68,8 @@ function apply(animal: SeededAnimal): LivestockRow {
     askingPrice: merged.askingPrice,
     registeredAt: merged.registeredAt,
     verifiedAt: null,
+    // The mock has no transactions, so nothing is ever spoken for.
+    saleAgreed: false,
   };
 }
 
