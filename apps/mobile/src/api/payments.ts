@@ -51,6 +51,22 @@ export function isPending(payment: PaymentRow): boolean {
   return payment.status === 'INITIATED' || payment.status === 'STK_PUSHED';
 }
 
+/**
+ * Safaricom result codes, in words a buyer can act on.
+ *
+ * Their own descriptions are written for developers: "Error Occurred while
+ * sending push request" tells somebody holding a phone nothing at all.
+ */
+const RESULT_MESSAGE: Readonly<Record<number, string>> = {
+  0: "Paid",
+  1: "There was not enough money in the M-Pesa account.",
+  1019: "The transaction expired. Try again.",
+  1025: "M-Pesa could not send the prompt. Try again.",
+  1032: "The prompt was cancelled on the phone.",
+  1037: "The prompt expired before it was answered.",
+  2001: "The M-Pesa PIN was wrong.",
+};
+
 /** What to tell the buyer, in their own terms. */
 export function describePayment(payment: PaymentRow): string {
   switch (payment.status) {
@@ -62,11 +78,15 @@ export function describePayment(payment: PaymentRow): string {
         ? 'Marked as paid for this demonstration — no money moved.'
         : `Paid${payment.mpesaReceipt === null ? '' : ` · ${payment.mpesaReceipt}`}`;
     case 'CANCELLED':
-      return 'You cancelled the prompt on your phone.';
+      return 'The prompt was cancelled on the phone.';
     case 'TIMED_OUT':
       return 'The prompt expired before it was answered.';
     case 'FAILED':
-      return payment.resultDesc ?? 'The payment did not go through.';
+      return (
+        (payment.resultCode === null ? undefined : RESULT_MESSAGE[payment.resultCode]) ??
+        payment.resultDesc ??
+        'The payment did not go through.'
+      );
     case 'REFUNDED':
       return 'Refunded.';
     case 'HELD_IN_ESCROW':
