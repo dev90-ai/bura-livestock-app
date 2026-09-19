@@ -1,93 +1,133 @@
 /**
- * Administrator — the audit log.
+ * Administrator — the county-wide audit trail.
  *
- * Every action, with the actor, their role, what they touched and when.
- * Filterable by role, because "what did the vet officers do today" is the
- * question an administrator actually asks.
+ * Every act recorded against every animal, newest first. This is the screen an
+ * administrator opens when somebody disputes what happened: who verified an
+ * animal, who accepted an offer, when a carcass passed inspection.
  *
- * Insert-only: update and delete are revoked at the database level, so not
- * even an administrator can rewrite this. The screen says so, because a log
- * nobody believes is untamperable is not worth keeping.
+ * It used to read a fixture on the device — which held nothing, so the trail
+ * was permanently empty while the county register filled up behind it. It now
+ * reads the traceability events themselves, which an administrator can see in
+ * full precisely because disputes are their job.
  */
 
-import { AUDIT, type AuditRow } from '@/api/mock/records';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader, SearchBar } from '@/components/ui/ListKit';
 import { RecordRow } from '@/components/ui/RecordRow';
 import { Text } from '@/components/ui/Text';
-import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import { Ionicons } from '@expo/vector-icons';
-import { UserRole, roleSpec, type Theme } from '@bura/core';
+import { describeEvent, useRecentActivity } from '@/features/livestock/useLivestock';
+import { useThemedStyles } from '@/theme/ThemeProvider';
+import type { ActivityItem } from '@/api/livestock';
+import type { Theme } from '@bura/core';
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
-type Filter = 'ALL' | UserRole;
+/**
+ * Grouped by what an administrator is usually looking for, not by event name.
+ *
+ * "Who has been trading" and "what has the vet done" are questions; the
+ * underlying event types are an implementation detail of the trail.
+ */
+type Filter = 'ALL' | 'REGISTRATION' | 'HEALTH' | 'TRADE' | 'PROCESSING';
 
-const ACTION_ICON: Readonly<Record<string, keyof typeof Ionicons.glyphMap>> = {
-  'Registered animal': 'add-circle',
-  'Verified animal health': 'shield-checkmark',
-  'Placed offer': 'chatbubble-ellipses',
-  'Accepted offer': 'checkmark-circle',
-  'Received animal at facility': 'enter',
-  'Created meat batch': 'cube',
-  'Flagged animal': 'flag',
-  'Approved business verification': 'shield-half',
-  'Requested movement permit': 'navigate',
-  'Submitted business documents': 'document-attach',
+const GROUPS: Readonly<Record<Exclude<Filter, 'ALL'>, readonly string[]>> = {
+  REGISTRATION: ['REGISTERED', 'PHOTO_ADDED', 'ARCHIVED'],
+  HEALTH: [
+    'VERIFIED',
+    'VERIFICATION_REJECTED',
+    'VACCINATED',
+    'TREATED',
+    'HEALTH_RECORD_ADDED',
+    'FLAGGED',
+    'ANTE_MORTEM_INSPECTION',
+    'POST_MORTEM_INSPECTION',
+  ],
+  TRADE: [
+    'LISTED_FOR_SALE',
+    'LISTING_UPDATED',
+    'LISTING_WITHDRAWN',
+    'OFFER_RECEIVED',
+    'OFFER_ACCEPTED',
+    'PAYMENT_CONFIRMED',
+    'OWNERSHIP_TRANSFERRED',
+  ],
+  PROCESSING: [
+    'RECEIVED_AT_FACILITY',
+    'SLAUGHTERED',
+    'MEAT_BATCH_CREATED',
+    'PROCESSED',
+    'DISPATCHED',
+    'IN_TRANSIT',
+  ],
 };
 
+function groupOf(eventType: string): Exclude<Filter, 'ALL'> | null {
+  for (const [group, types] of Object.entries(GROUPS)) {
+    if (types.includes(eventType)) return group as Exclude<Filter, 'ALL'>;
+  }
+  return null;
+}
+
 export default function AdminActivity() {
-  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { t } = useTranslation();
+  const router = useRouter();
+
+  // Deliberately deep: this is the audit trail, not a dashboard summary.
+  const trail = useRecentActivity(200);
+  const rows = trail.data ?? [];
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');
 
   const counts = useMemo(
     () => ({
-      ALL: AUDIT.length,
-      FARMER: AUDIT.filter((a) => a.role === UserRole.FARMER).length,
-      TRADER: AUDIT.filter((a) => a.role === UserRole.TRADER).length,
-      VET_OFFICER: AUDIT.filter((a) => a.role === UserRole.VET_OFFICER).length,
-      PROCESSOR: AUDIT.filter((a) => a.role === UserRole.PROCESSOR).length,
-      ADMIN: AUDIT.filter((a) => a.role === UserRole.ADMIN).length,
+      ALL: rows.length,
+      REGISTRATION: rows.filter((r) => groupOf(r.eventType) === 'REGISTRATION').length,
+      HEALTH: rows.filter((r) => groupOf(r.eventType) === 'HEALTH').length,
+      TRADE: rows.filter((r) => groupOf(r.eventType) === 'TRADE').length,
+      PROCESSING: rows.filter((r) => groupOf(r.eventType) === 'PROCESSING').length,
     }),
-    [],
+    [rows],
   );
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return AUDIT.filter((row) => {
-      if (needle !== '') {
-        const hay = [row.actor, row.action, row.subject].join(' ').toLowerCase();
-        if (!hay.includes(needle)) return false;
-      }
-      return filter === 'ALL' || row.role === filter;
+    return rows.filter((row) => {
+      if (filter !== 'ALL' && groupOf(row.eventType) !== filter) return false;
+      if (needle === '') return true;
+      const hay = [row.animalCode, row.actorName, row.eventType]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(needle);
     });
-  }, [query, filter]);
+  }, [rows, query, filter]);
 
   return (
     <View style={styles.root}>
-      <ScreenHeader title="Activity" subtitle="Audit log · today" />
+      <ScreenHeader
+        title="Activity"
+        subtitle={
+          rows.length === 0 ? 'Nothing recorded yet' : `${rows.length} events across the county`
+        }
+      />
 
       <View style={styles.controls}>
         <SearchBar
           value={query}
           onChangeText={setQuery}
-          placeholder="Search by person, action or record"
+          placeholder="Search by animal or person"
         />
         <FilterChips
           selected={filter}
           onSelect={setFilter}
           options={[
             { value: 'ALL', label: 'All', count: counts.ALL },
-            { value: UserRole.FARMER, label: 'Farmers', count: counts.FARMER },
-            { value: UserRole.TRADER, label: 'Traders', count: counts.TRADER },
-            { value: UserRole.VET_OFFICER, label: 'Officers', count: counts.VET_OFFICER },
-            { value: UserRole.PROCESSOR, label: 'Processors', count: counts.PROCESSOR },
-            { value: UserRole.ADMIN, label: 'Admin', count: counts.ADMIN },
+            { value: 'REGISTRATION', label: 'Registration', count: counts.REGISTRATION },
+            { value: 'HEALTH', label: 'Health', count: counts.HEALTH },
+            { value: 'TRADE', label: 'Trade', count: counts.TRADE },
+            { value: 'PROCESSING', label: 'Processing', count: counts.PROCESSING },
           ]}
         />
       </View>
@@ -95,39 +135,47 @@ export default function AdminActivity() {
       <FlatList
         data={visible}
         keyExtractor={(row) => row.id}
-        renderItem={({ item }) => <AuditListRow row={item} />}
+        refreshControl={
+          <RefreshControl refreshing={trail.isRefetching} onRefresh={() => void trail.refetch()} />
+        }
+        renderItem={({ item }) => <ActivityListRow row={item} />}
+        initialNumToRender={15}
         contentContainerStyle={visible.length === 0 ? styles.emptyWrap : undefined}
         ListEmptyComponent={
           <EmptyState
-            icon="pulse-outline"
-            title="Nothing matches"
-            description="Try a different person, action or role."
+            icon="time-outline"
+            title={rows.length === 0 ? 'Nothing recorded yet' : 'Nothing matches'}
+            description={
+              rows.length === 0
+                ? 'Every act against an animal is recorded here — registrations, inspections, sales and processing — as they happen.'
+                : 'Try another filter or a different search.'
+            }
           />
         }
         ListFooterComponent={
-          <View style={styles.note}>
-            <Ionicons name="lock-closed" size={14} color={theme.colors.textMuted} />
-            <Text variant="caption" color="secondary" style={styles.noteText}>
-              This log is insert-only. Update and delete are revoked at the database level, so
-              nobody — including an administrator — can alter or remove an entry once written.
+          visible.length > 0 ? (
+            <Text variant="caption" color="muted" align="center" style={styles.footer}>
+              {visible.length} events
             </Text>
-          </View>
+          ) : null
         }
       />
     </View>
   );
 
-  function AuditListRow({ row }: { row: AuditRow }) {
-    const spec = roleSpec(row.role);
+  function ActivityListRow({ row }: { row: ActivityItem }) {
+    const { icon, title, tone } = describeEvent(row);
+
     return (
       <RecordRow
-        title={row.action}
-        subtitle={row.subject}
-        meta={`${row.actor} · ${t(spec.titleKey)}`}
-        icon={ACTION_ICON[row.action] ?? 'ellipse'}
-        tone={row.tone}
-        value={row.time}
-        showChevron={false}
+        title={title}
+        subtitle={row.actorName ?? 'Unknown'}
+        meta={new Date(row.occurredAt).toLocaleString('en-KE')}
+        icon={icon}
+        tone={tone}
+        onPress={
+          row.animalCode === null ? undefined : () => router.push(`/animal/${row.animalCode}`)
+        }
       />
     );
   }
@@ -144,13 +192,5 @@ const createStyles = (theme: Theme) =>
       borderBottomColor: theme.colors.border,
     },
     emptyWrap: { flexGrow: 1 },
-    note: {
-      flexDirection: 'row',
-      gap: theme.spacing.sm,
-      margin: theme.screenPadding,
-      padding: theme.spacing.md,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.surfaceSelected,
-    },
-    noteText: { flex: 1 },
+    footer: { paddingVertical: theme.spacing.lg },
   });

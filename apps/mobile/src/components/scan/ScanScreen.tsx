@@ -14,7 +14,7 @@
  *    stale answer could hide a theft flag raised minutes ago.
  */
 
-import { animalByCode } from '@/api/mock/db';
+import { api } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ScreenHeader } from '@/components/ui/ListKit';
@@ -35,9 +35,12 @@ import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type ScanOutcome =
+  | { readonly kind: 'CHECKING'; readonly code: string }
   | { readonly kind: 'FOUND'; readonly code: string; readonly flagged: boolean }
   | { readonly kind: 'MALFORMED' }
-  | { readonly kind: 'UNKNOWN'; readonly code: string };
+  | { readonly kind: 'UNKNOWN'; readonly code: string }
+  /** The register could not be reached. Not the same as an unknown tag. */
+  | { readonly kind: 'UNREACHABLE'; readonly code: string };
 
 export interface ScanScreenProps {
   title?: string;
@@ -70,7 +73,7 @@ export function ScanScreen({
   const busy = useRef(false);
 
   const resolve = useCallback(
-    (raw: string) => {
+    async (raw: string) => {
       if (busy.current) return;
       busy.current = true;
 
@@ -94,18 +97,34 @@ export function ScanScreen({
         return;
       }
 
-      const animal = animalByCode(code);
-      if (animal === undefined) {
-        setOutcome({ kind: 'UNKNOWN', code });
-        return;
-      }
+      /*
+       * Straight to the service, never through the query cache.
+       *
+       * A scan is the moment somebody is standing next to the animal deciding
+       * whether to trust it, and a cached answer could hide a theft flag raised
+       * minutes ago. This used to read the on-device fixture instead, which
+       * meant every scan of a real ear tag came back unknown.
+       */
+      setOutcome({ kind: 'CHECKING', code });
 
-      setOutcome({
-        kind: 'FOUND',
-        code: animal.code,
-        flagged:
-          animal.status === AnimalStatus.FLAGGED || animal.status === AnimalStatus.STOLEN,
-      });
+      try {
+        const animal = await api.livestock.byCode(code);
+
+        if (animal === null) {
+          setOutcome({ kind: 'UNKNOWN', code });
+          return;
+        }
+
+        setOutcome({
+          kind: 'FOUND',
+          code: animal.code,
+          flagged:
+            animal.status === AnimalStatus.FLAGGED || animal.status === AnimalStatus.STOLEN,
+        });
+      } catch {
+        // A tag that cannot be checked is not a tag that is fine.
+        setOutcome({ kind: 'UNREACHABLE', code });
+      }
     },
     [],
   );
@@ -163,7 +182,7 @@ export function ScanScreen({
           onSubmit={() => {
             setManualOpen(false);
             busy.current = false;
-            resolve(manualCode);
+            void resolve(manualCode);
           }}
         />
         <ResultSheet
@@ -190,7 +209,7 @@ export function ScanScreen({
           facing="back"
           enableTorch={torch}
           barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-          onBarcodeScanned={({ data }) => resolve(data)}
+          onBarcodeScanned={({ data }) => void resolve(data)}
         />
 
         {/* Ochre corner frame — the one accent per screen, per brief 5. */}
@@ -249,7 +268,7 @@ export function ScanScreen({
         onSubmit={() => {
           setManualOpen(false);
           busy.current = false;
-          resolve(manualCode);
+          void resolve(manualCode);
         }}
       />
 
@@ -333,34 +352,61 @@ function ResultSheet({
 
   if (outcome === null) return null;
 
-  const danger = outcome.kind !== 'FOUND' || outcome.flagged;
-  const tone = danger ? theme.colors.danger : theme.colors.success;
-  const tint = danger ? theme.colors.dangerTint : theme.colors.successTint;
+  /*
+   * A scan that has not finished, or could not reach the register, is neither
+   * a pass nor a fail. Folding either into "tag not recognised" would tell
+   * somebody standing next to a real animal that its tag is fake.
+   */
+  const checking = outcome.kind === 'CHECKING';
+  const danger = !checking && (outcome.kind !== 'FOUND' || outcome.flagged);
+
+  const tone = checking
+    ? theme.colors.textSecondary
+    : danger
+      ? theme.colors.danger
+      : theme.colors.success;
+  const tint = checking
+    ? theme.colors.background
+    : danger
+      ? theme.colors.dangerTint
+      : theme.colors.successTint;
 
   const { icon, title, body } =
-    outcome.kind === 'FOUND'
-      ? outcome.flagged
-        ? {
-            icon: 'alert-circle' as const,
-            title: 'This animal is flagged',
-            body: `${outcome.code} has been reported stolen or is under investigation. Do not buy or move it. The owner and the county administrator have been notified of this scan.`,
-          }
-        : {
-            icon: 'checkmark-circle' as const,
-            title: 'Animal found',
-            body: `${outcome.code} matches a registered animal.`,
-          }
-      : outcome.kind === 'UNKNOWN'
-        ? {
-            icon: 'help-circle' as const,
-            title: 'Not registered',
-            body: `${outcome.code} is a valid ID format but no animal is registered under it.`,
-          }
-        : {
-            icon: 'close-circle' as const,
-            title: 'Tag not recognised',
-            body: 'That is not a Bura Livestock tag. Try entering the ID printed under the QR code.',
-          };
+    outcome.kind === 'CHECKING'
+      ? {
+          icon: 'search' as const,
+          title: 'Checking the register',
+          body: `Looking up ${outcome.code}.`,
+        }
+      : outcome.kind === 'FOUND'
+        ? outcome.flagged
+          ? {
+              icon: 'alert-circle' as const,
+              title: 'This animal is flagged',
+              body: `${outcome.code} has been reported stolen or is under investigation. Do not buy or move it. The owner and the county administrator have been notified of this scan.`,
+            }
+          : {
+              icon: 'checkmark-circle' as const,
+              title: 'Animal found',
+              body: `${outcome.code} matches a registered animal.`,
+            }
+        : outcome.kind === 'UNKNOWN'
+          ? {
+              icon: 'help-circle' as const,
+              title: 'Not registered',
+              body: `${outcome.code} is a valid ID format but no animal is registered under it.`,
+            }
+          : outcome.kind === 'UNREACHABLE'
+            ? {
+                icon: 'cloud-offline' as const,
+                title: 'Could not check this tag',
+                body: `${outcome.code} could not be looked up — there is no connection to the register. This does not mean the tag is bad. Try again once you have signal.`,
+              }
+            : {
+                icon: 'close-circle' as const,
+                title: 'Tag not recognised',
+                body: 'That is not a Bura Livestock tag. Try entering the ID printed under the QR code.',
+              };
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onDismiss}>

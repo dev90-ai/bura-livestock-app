@@ -1,30 +1,22 @@
 import { ProfileScreen } from '@/components/profile/ProfileScreen';
-import { MOCK_ACCOUNTS } from '@/api/mock/seed/users';
-import { useProfile } from '@/stores/session';
 
 export default function TraderProfile() {
-  const profile = useProfile();
-  const business = MOCK_ACCOUNTS.find((a) => a.profile.id === profile?.id)?.business;
 
   return (
     <ProfileScreen
-      details={
-        business === undefined
-          ? []
-          : [
-              { label: 'Business', value: business.businessName },
-              { label: 'Licence', value: business.licenceNumber },
-              { label: 'KRA PIN', value: business.kraPin, sensitive: true },
-              ...(business.unverifiedOfferCeiling === null
-                ? []
-                : [
-                    {
-                      label: 'Offer limit',
-                      value: `KSh ${business.unverifiedOfferCeiling.toLocaleString()} until verified`,
-                    },
-                  ]),
-            ]
-      }
+      /*
+       * Role details -- national ID, business licence, KRA PIN, practice licence --
+       * live on farmer_profiles, business_profiles and vet_profiles. Those tables
+       * are owner-or-admin only and the app does not read them yet.
+       *
+       * This screen used to look them up in the on-device fixture by profile id.
+       * Since sign-in moved to Supabase those ids never match, so it silently found
+       * nothing and rendered an empty list anyway. That is the same fault that once
+       * emptied a farmer’s whole herd: a lookup against a fixture that no longer
+       * shares identifiers with the real thing. Removed rather than left sitting
+       * there looking like a data source.
+       */
+      details={[]}
       extraRows={[
         {
           icon: 'document-attach-outline',
