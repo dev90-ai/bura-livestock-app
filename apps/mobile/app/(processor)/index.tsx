@@ -14,7 +14,9 @@
 import { AttentionList } from '@/components/dashboard/AttentionList';
 import { DashboardHero } from '@/components/dashboard/DashboardHero';
 import { QuickActions } from '@/components/dashboard/Section';
-import { RecentActivity } from '@/components/dashboard/RecentActivity';
+import { SectionHeader } from '@/components/dashboard/Section';
+import { AnimalRow } from '@/components/livestock/AnimalRow';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
@@ -198,11 +200,36 @@ export default function ProcessorHome() {
           </View>
         </View>
 
+        {/*
+          * The stock itself. A processor's animals are the ones they own —
+          * waiting at the gate or already on the floor — so this is the herd
+          * rather than a log of what has been done to it.
+          */}
         <View style={styles.section}>
-          <RecentActivity
-            emptyHint="Intake, inspections and batches for this facility will appear here."
-            onSeeAll={() => router.push('/(processor)/processing')}
+          <SectionHeader
+            title="My animals"
+            actionLabel={mine.length > 0 ? 'See all' : undefined}
+            onAction={mine.length > 0 ? () => router.push('/(processor)/processing') : undefined}
           />
+          {mine.length === 0 ? (
+            <EmptyState
+              icon="albums-outline"
+              title="No animals yet"
+              description="Buy livestock on the marketplace. Once the seller hands an animal over it appears here, ready to book in."
+              actionLabel="Browse the marketplace"
+              onAction={() => router.push('/(processor)/market')}
+            />
+          ) : (
+            mine
+              .slice(0, 5)
+              .map((animal) => (
+                <AnimalRow
+                  key={animal.id}
+                  animal={{ ...animal, price: animal.askingPrice, saleAgreed: animal.saleAgreed }}
+                  onPress={() => router.push(`/animal/${animal.code}`)}
+                />
+              ))
+          )}
         </View>
       </ScrollView>
     </View>

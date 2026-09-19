@@ -11,7 +11,9 @@
 import { AttentionList } from '@/components/dashboard/AttentionList';
 import { DashboardHero } from '@/components/dashboard/DashboardHero';
 import { QuickActions } from '@/components/dashboard/Section';
-import { RecentActivity } from '@/components/dashboard/RecentActivity';
+import { SectionHeader } from '@/components/dashboard/Section';
+import { AnimalRow } from '@/components/livestock/AnimalRow';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
@@ -55,6 +57,21 @@ export default function VetHome() {
       ).length,
     [county],
   );
+
+  /** Unverified first, then flagged, then the rest as registered. */
+  const needsMeFirst = useMemo(() => {
+    const rank = (a: (typeof county)[number]): number => {
+      if (
+        a.verificationStatus === VerificationStatus.UNVERIFIED ||
+        a.verificationStatus === VerificationStatus.PENDING
+      ) {
+        return 0;
+      }
+      if (a.status === 'FLAGGED') return 1;
+      return 2;
+    };
+    return [...county].sort((a, b) => rank(a) - rank(b));
+  }, [county]);
 
   const anteMortem = atFacility.filter((r) => r.status === 'RECEIVED').length;
   const postMortem = atFacility.filter((r) => r.status === 'SLAUGHTERED').length;
@@ -181,11 +198,40 @@ export default function VetHome() {
           </View>
         </View>
 
+        {/*
+          * The register itself, not a feed about it.
+          *
+          * An officer opens this to find an animal, and a list of things that
+          * have already happened is a step away from that. Anything needing a
+          * decision is in the attention list above; this is the county.
+          *
+          * Ordered so the ones waiting on this officer come first — a vet
+          * scrolling their own home screen should meet the backlog before the
+          * animals somebody else has already cleared.
+          */}
         <View style={styles.section}>
-          <RecentActivity
-            emptyHint="Registrations and inspections across the county will appear here."
-            onSeeAll={() => router.push('/(vet)/animals')}
+          <SectionHeader
+            title="Animals in the county"
+            actionLabel={county.length > 0 ? 'See all' : undefined}
+            onAction={county.length > 0 ? () => router.push('/(vet)/animals') : undefined}
           />
+          {county.length === 0 ? (
+            <EmptyState
+              icon="albums-outline"
+              title="No animals registered yet"
+              description="Animals appear here as farmers register them, and the ones waiting on your inspection come first."
+            />
+          ) : (
+            needsMeFirst
+              .slice(0, 5)
+              .map((animal) => (
+                <AnimalRow
+                  key={animal.id}
+                  animal={{ ...animal, price: animal.askingPrice, saleAgreed: animal.saleAgreed }}
+                  onPress={() => router.push(`/animal/${animal.code}`)}
+                />
+              ))
+          )}
         </View>
       </ScrollView>
     </View>

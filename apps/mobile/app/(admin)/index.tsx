@@ -10,7 +10,9 @@
 import { AttentionList } from '@/components/dashboard/AttentionList';
 import { DashboardHero } from '@/components/dashboard/DashboardHero';
 import { QuickActions } from '@/components/dashboard/Section';
-import { RecentActivity } from '@/components/dashboard/RecentActivity';
+import { SectionHeader } from '@/components/dashboard/Section';
+import { AnimalRow } from '@/components/livestock/AnimalRow';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { RoleHeader } from '@/components/dashboard/RoleHeader';
 import { StatCard } from '@/components/ui/StatCard';
 import { Text } from '@/components/ui/Text';
@@ -188,11 +190,34 @@ export default function AdminHome() {
           </View>
         </View>
 
+        {/*
+          * The register, not a feed about it. An administrator looking for an
+          * animal wants the animal; the county-wide event log is still a tab of
+          * its own for anyone who wants to read the chain in order.
+          */}
         <View style={styles.section}>
-          <RecentActivity
-            emptyHint="Everything that happens across the county will appear here."
-            onSeeAll={() => router.push('/(admin)/activity')}
+          <SectionHeader
+            title="Animals on the register"
+            actionLabel={county.length > 0 ? 'See all' : undefined}
+            onAction={county.length > 0 ? () => router.push('/(admin)/livestock') : undefined}
           />
+          {county.length === 0 ? (
+            <EmptyState
+              icon="albums-outline"
+              title="The register is empty"
+              description="Farmers add their own livestock. Animals appear here as they are registered."
+            />
+          ) : (
+            county
+              .slice(0, 5)
+              .map((animal) => (
+                <AnimalRow
+                  key={animal.id}
+                  animal={{ ...animal, price: animal.askingPrice, saleAgreed: animal.saleAgreed }}
+                  onPress={() => router.push(`/animal/${animal.code}`)}
+                />
+              ))
+          )}
         </View>
       </ScrollView>
     </View>
