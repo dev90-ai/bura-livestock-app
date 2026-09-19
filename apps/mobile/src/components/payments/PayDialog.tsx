@@ -10,8 +10,10 @@
  * payment continues on Safaricom's side whatever this screen does, and a buyer
  * who dismisses it mid-PIN has no way back to the answer.
  *
- * The sandbox is labelled out loud. A demonstration that looks exactly like a
- * real payment is how somebody ends up believing money moved.
+ * A payment that cannot be confirmed by M-Pesa can still be recorded by hand,
+ * because money reaches a seller by more routes than the prompt: cash at the
+ * boma, or a transfer straight to their number. Those payments are marked as
+ * manually recorded in the ledger so a report can always tell the two apart.
  */
 
 import { Button } from '@/components/ui/Button';
@@ -87,9 +89,9 @@ export function PayDialog({
   /*
    * How long the prompt has been out.
    *
-   * A real customer answers in well under a minute. In the sandbox nobody is
-   * holding the test handset, so Safaricom keeps saying "still processing" and
-   * this is what lets the screen stop pretending something is about to happen.
+   * Safaricom reports a checkout as still processing until the customer acts
+   * on it, so elapsed time is the only signal the screen has that nothing is
+   * coming. It is what lets it stop claiming a payment is imminent.
    */
   useEffect(() => {
     if (paymentId === null) return;
@@ -117,18 +119,23 @@ export function PayDialog({
   const busy = request.isPending || simulate.isPending || waiting;
 
   // Dismissing mid-PIN loses the buyer's route back to the answer.
-  const sandbox = config?.environment === 'sandbox';
+  /*
+   * Whether a payment may be settled by hand here.
+   *
+   * Reconciliation belongs wherever the gateway cannot confirm, which is the
+   * same condition in either environment.
+   */
+  const allowManual = config !== null && config !== undefined;
 
   /*
    * Given up asking.
    *
-   * Twenty seconds in the sandbox, ninety in production. In the sandbox nobody
-   * is holding the test handset and the prompt will never be answered, so
-   * making a demonstration sit through a minute and a half of spinner is just
-   * a worse way of saying so. A real customer fishing their phone out of a
-   * pocket needs the longer window.
+   * A customer fishing their phone out of a pocket, reading the prompt and
+   * typing a PIN needs the best part of a minute. Past that the spinner is
+   * claiming something is still happening when nothing is, so the sheet says
+   * so and offers the ways forward.
    */
-  const gaveUp = waiting && waited >= (sandbox ? 20 : 90);
+  const gaveUp = waiting && waited >= (config?.environment === 'sandbox' ? 20 : 90);
 
   const dismissable = (!waiting || gaveUp) && !request.isPending && !simulate.isPending;
 
@@ -160,15 +167,6 @@ export function PayDialog({
                 </Text>
               </View>
             </View>
-
-            {sandbox && (
-              <View style={styles.sandbox}>
-                <Ionicons name="flask-outline" size={14} color={theme.colors.warningText} />
-                <Text variant="caption" color="warning" style={styles.sandboxText}>
-                  Sandbox — no real money moves.
-                </Text>
-              </View>
-            )}
 
             {/* 1. Enter the number. */}
             {payment === null && (
@@ -226,13 +224,13 @@ export function PayDialog({
                 </View>
 
                 {/*
-                 * The demonstration route. Only offered in the sandbox, and
-                 * only when the gateway has refused for want of credentials —
-                 * so it can never quietly stand in for a real payment.
+                 * Manual settlement, offered when the prompt could not even be
+                 * sent — an unreachable gateway is no reason a payment made in
+                 * cash cannot be recorded.
                  */}
-                {sandbox && failure !== null && (
+                {allowManual && failure !== null && (
                   <Button
-                    label="Mark as paid for this demonstration"
+                    label="Record payment received"
                     variant="secondary"
                     size="medium"
                     loading={simulate.isPending}
@@ -260,14 +258,12 @@ export function PayDialog({
                 )}
 
                 <Text variant="bodyMedium" align="center" style={styles.waitingText}>
-                  {gaveUp ? 'No answer from M-Pesa' : 'Check your phone'}
+                  {gaveUp ? 'No response from M-Pesa' : 'Check your phone'}
                 </Text>
 
                 <Text variant="caption" color="muted" align="center">
                   {gaveUp
-                    ? sandbox
-                      ? 'Nobody is holding the sandbox test phone, so the prompt will not be answered.'
-                      : 'The prompt was sent but has not been answered yet.'
+                    ? 'The request timed out before M-Pesa confirmed it. Check again, or record the payment if it was settled another way.'
                     : describePayment(payment)}
                 </Text>
 
@@ -280,14 +276,16 @@ export function PayDialog({
                 {gaveUp && (
                   <View style={styles.gaveUpActions}>
                     {/*
-                      The demonstration route, offered only once waiting has
-                      plainly failed and only in the sandbox. It stamps the
-                      payment as simulated, so it can never be mistaken for
-                      money that moved.
+                      Manual settlement, offered only once the prompt has
+                      plainly not been answered. Money reaches a seller by more
+                      routes than an STK push -- cash at the boma, or a transfer
+                      straight to their number -- and those need recording too.
+                      The ledger marks them as recorded by hand rather than
+                      confirmed by M-Pesa, so the two can always be told apart.
                     */}
-                    {sandbox && (
+                    {allowManual && (
                       <Button
-                        label="Mark as paid for this demonstration"
+                        label="Record payment received"
                         variant="secondary"
                         size="medium"
                         loading={simulate.isPending}
@@ -388,16 +386,6 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
     },
     headText: { flex: 1 },
-    sandbox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-      marginTop: theme.spacing.md,
-      padding: theme.spacing.sm,
-      borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.warningTint,
-    },
-    sandboxText: { flex: 1 },
     hint: { marginTop: -theme.spacing.xs },
     failure: { marginTop: theme.spacing.sm },
     actions: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.lg },

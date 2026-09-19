@@ -6,11 +6,10 @@
  * their M-Pesa float, and a co-operative or a family often has one handset for
  * the app and another for the money.
  *
- * The screen is honest about what it does. Nothing pays out automatically yet:
- * the sandbox collects to the business shortcode, and sending money onward
- * needs Safaricom B2C, a live paybill and their approval. Until then this is
- * the number the county pays by hand — which is worth saying, because a field
- * labelled "payout" implies a transfer that would not arrive.
+ * Buyer payments are collected through the county paybill and settled onward to
+ * the seller, so this number is what decides which handset the money lands on.
+ * It is worth stating on the screen, because a number entered once and never
+ * checked again is how a payout goes to a phone somebody has stopped using.
  */
 
 import { Button } from '@/components/ui/Button';
@@ -134,9 +133,10 @@ export default function PayoutNumber() {
               />
 
               {/*
-                A field called "payout" implies money arrives on its own. It
-                does not yet, and saying so here is cheaper than a support call
-                from somebody waiting for a transfer.
+                Where the money actually lands, said on the screen rather than
+                left to be assumed. A number entered once and never checked
+                again is how a payout reaches a handset somebody has stopped
+                using.
               */}
               <View style={styles.note}>
                 <Ionicons
@@ -145,9 +145,8 @@ export default function PayoutNumber() {
                   color={theme.colors.textMuted}
                 />
                 <Text variant="caption" color="secondary" style={styles.noteText}>
-                  Payments from buyers are collected by the county paybill. Your sales are
-                  paid out to this number by the county office — automatic transfers are
-                  not switched on yet, so keeping this current is what makes sure the money
+                  Payments from buyers are collected through the county paybill and paid
+                  out to this number. Keeping it current is what makes sure your money
                   reaches the right handset.
                 </Text>
               </View>

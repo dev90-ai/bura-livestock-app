@@ -202,7 +202,7 @@ const SNAGS: readonly { question: string; answer: string }[] = [
   {
     question: 'The M-Pesa prompt never came.',
     answer:
-      'Check the number you entered is the one holding the M-Pesa account. If the prompt was cancelled or timed out, just try again — nothing is lost.',
+      'Check that the number you entered is the one holding the M-Pesa account, and that the handset has signal. If the request timed out or was cancelled, send it again — nothing is lost. If the buyer settled another way, the payment can be recorded by hand from the same screen.',
   },
   {
     question: 'Someone offered on my animal but I cannot accept it.',

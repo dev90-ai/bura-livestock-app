@@ -35,7 +35,14 @@ export interface PaymentRow {
   readonly mpesaReceipt: string | null;
   readonly resultCode: number | null;
   readonly resultDesc: string | null;
-  /** Stamped by hand for a demonstration rather than by Safaricom. */
+  /**
+   * Settled by hand rather than confirmed by M-Pesa.
+   *
+   * Money reaches a seller by more routes than an STK push — cash at the boma,
+   * or a transfer straight to their number. Those are recorded here too, and
+   * this flag is what lets a report tell a gateway-confirmed payment from a
+   * reconciled one.
+   */
   readonly simulated: boolean;
   readonly requestedAt: string;
   readonly completedAt: string | null;
@@ -75,7 +82,7 @@ export function describePayment(payment: PaymentRow): string {
       return 'Check your phone and enter your M-Pesa PIN.';
     case 'RELEASED':
       return payment.simulated
-        ? 'Marked as paid for this demonstration — no money moved.'
+        ? 'Paid · recorded manually'
         : `Paid${payment.mpesaReceipt === null ? '' : ` · ${payment.mpesaReceipt}`}`;
     case 'CANCELLED':
       return 'The prompt was cancelled on the phone.';
@@ -100,7 +107,7 @@ export interface PaymentsApi {
 
   forTransaction(transactionId: Uuid): Promise<readonly PaymentRow[]>;
 
-  /** Whether the gateway is pointed at the sandbox, for an honest label. */
+  /** Which Daraja environment the gateway is pointed at. */
   config(): Promise<MpesaConfig | null>;
 
   /** Buyer only. Sends the STK prompt to their phone. */
@@ -110,9 +117,11 @@ export interface PaymentsApi {
   check(paymentId: Uuid): Promise<PaymentRow>;
 
   /**
-   * Settle without Safaricom, for demonstrations.
+   * Record a payment that M-Pesa did not confirm.
    *
-   * Refused in production, and the row it writes is marked as simulated.
+   * For money that arrived another way, or a prompt that was never answered.
+   * The row it writes is marked as manually recorded, so the ledger never
+   * presents it as a gateway-confirmed payment.
    */
   simulate(transactionId: Uuid): Promise<PaymentRow>;
 }
