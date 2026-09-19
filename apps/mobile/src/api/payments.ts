@@ -101,6 +101,32 @@ export function describePayment(payment: PaymentRow): string {
   }
 }
 
+/**
+ * Anything that failed below the level the buyer cares about.
+ *
+ * When the gateway cannot be reached the message that comes back is written
+ * for whoever is reading the logs: socket timeouts counted in milliseconds,
+ * curl phrasing, SQL states. None of it tells somebody standing in a cattle
+ * market what to do next, and all of it reads as though the app itself broke.
+ *
+ * The test is on the shape of the message rather than where it came from. Our
+ * own refusals -- "Only the buyer can pay for this animal" -- are written as
+ * sentences and pass through untouched, which is the point: a rule the buyer
+ * broke is worth reading, a transport fault is not.
+ */
+const PLUMBING =
+  /millisecond|timed out|timeout|failed sending|network request|fetch failed|socket|curl|ECONN|ETIMEDOUT|EHOSTUNREACH|certificate|SSL|50[234]|gateway|unexpected token|SQLSTATE|PGRST|connection|upstream|disconnect/i;
+
+const UNREACHABLE =
+  'M-Pesa could not be reached just now. Try again, or record the payment if it was settled another way.';
+
+/** What to show a buyer when a payment call fails outright. */
+export function describePaymentError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  if (message.trim() === '') return UNREACHABLE;
+  return PLUMBING.test(message) ? UNREACHABLE : message;
+}
+
 export interface PaymentsApi {
   /** Payments on sales the caller is party to. */
   mine(): Promise<readonly PaymentRow[]>;

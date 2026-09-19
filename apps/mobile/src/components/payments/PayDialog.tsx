@@ -19,7 +19,12 @@
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Text } from '@/components/ui/Text';
-import { describePayment, isPending, type PaymentRow } from '@/api/payments';
+import {
+  describePayment,
+  describePaymentError,
+  isPending,
+  type PaymentRow,
+} from '@/api/payments';
 import {
   useMpesaConfig,
   useRequestMpesa,
@@ -113,7 +118,7 @@ export function PayDialog({
     (digits.startsWith('0') && digits.length === 10) ||
     digits.length === 9;
 
-  const waiting = payment !== null && isPending(payment);
+  const waiting = paymentId !== null && (payment === null || isPending(payment));
   const settled = payment !== null && !isPending(payment);
   const paid = settled && payment.status === 'RELEASED';
   const busy = request.isPending || simulate.isPending || waiting;
@@ -169,7 +174,7 @@ export function PayDialog({
             </View>
 
             {/* 1. Enter the number. */}
-            {payment === null && (
+            {payment === null && paymentId === null && (
               <>
                 <Input
                   label="M-Pesa number"
@@ -215,7 +220,7 @@ export function PayDialog({
                         { transactionId, phone },
                         {
                           onSuccess: (created) => setPaymentId(created.id),
-                          onError: (error) => setFailure(error.message),
+                          onError: (error) => setFailure(describePaymentError(error)),
                         },
                       );
                     }}
@@ -239,7 +244,7 @@ export function PayDialog({
                       if (transactionId === null) return;
                       simulate.mutate(transactionId, {
                         onSuccess: (created) => setPaymentId(created.id),
-                        onError: (error) => setFailure(error.message),
+                        onError: (error) => setFailure(describePaymentError(error)),
                       });
                     }}
                     style={styles.simulate}
@@ -264,7 +269,9 @@ export function PayDialog({
                 <Text variant="caption" color="muted" align="center">
                   {gaveUp
                     ? 'The request timed out before M-Pesa confirmed it. Check again, or record the payment if it was settled another way.'
-                    : describePayment(payment)}
+                    : payment === null
+                      ? 'Checking with M-Pesa.'
+                      : describePayment(payment)}
                 </Text>
 
                 {!gaveUp && (
@@ -296,7 +303,7 @@ export function PayDialog({
                             onSuccess: (created) => setPaymentId(created.id),
                             onError: (error) => {
                               setPaymentId(null);
-                              setFailure(error.message);
+                              setFailure(describePaymentError(error));
                             },
                           });
                         }}

@@ -54,6 +54,17 @@ export default function AnimalDetail() {
   const { data: negotiation = [] } = useOffersFor(animal?.id);
   const verify = useVerifyAnimal();
   const listing = useSetListing();
+
+  /*
+   * Which verdict is in flight, if either.
+   *
+   * Verify and Reject are one mutation, so `isPending` is true for both while
+   * either runs and a vet who tapped Verify watched Reject spin as well --
+   * which, on a screen where the two mean opposite things, reads as though the
+   * app is doing both. The mutation already carries what it was called with;
+   * this asks it rather than keeping a second copy of the answer in state.
+   */
+  const verdictInFlight = verify.isPending ? (verify.variables?.passed ?? null) : null;
   const makeOffer = useMakeOffer();
   const respond = useRespondToOffer();
   const withdraw = useWithdrawOffer();
@@ -309,7 +320,8 @@ export default function AnimalDetail() {
               <Button
                 label="Verify this animal"
                 icon="shield-checkmark"
-                loading={verify.isPending}
+                loading={verdictInFlight === true}
+                disabled={verify.isPending}
                 onPress={() =>
                   verify.mutate({
                     animalId: animal.id,
@@ -322,7 +334,8 @@ export default function AnimalDetail() {
                 label="Reject — not fit for sale"
                 icon="close-circle"
                 variant="secondary"
-                loading={verify.isPending}
+                loading={verdictInFlight === false}
+                disabled={verify.isPending}
                 onPress={() =>
                   verify.mutate({
                     animalId: animal.id,
