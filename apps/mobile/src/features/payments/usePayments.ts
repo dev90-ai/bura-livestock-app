@@ -17,6 +17,7 @@ import { livestockKeys } from '@/features/livestock/useLivestock';
 import { tradingKeys } from '@/features/trading/useTrading';
 import { useProfile } from '@/stores/session';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import type { Uuid } from '@bura/core';
 
 export const paymentKeys = {
@@ -30,6 +31,17 @@ const STALE = 15_000;
 
 /** How often to ask Safaricom while the buyer is at the PIN prompt. */
 const POLL_MS = 4_000;
+
+/**
+ * How long to keep asking before giving up.
+ *
+ * A real prompt expires by itself and Daraja says so, which ends the polling.
+ * In the sandbox nobody is holding the test handset, so Safaricom answers
+ * "still under processing" forever and the screen would spin until the app was
+ * closed. Ninety seconds is longer than anyone takes to enter a PIN and short
+ * enough not to look broken.
+ */
+const GIVE_UP_AFTER_MS = 90_000;
 
 function useSignedIn() {
   return useProfile() !== null;
@@ -106,6 +118,13 @@ export function useSimulatePayment() {
 export function useWatchPayment(paymentId: string | undefined) {
   const queryClient = useQueryClient();
 
+  // Reset whenever a different payment is watched, so a second attempt gets a
+  // full window rather than inheriting the first one's clock.
+  const startedAt = useRef<number | null>(null);
+  useEffect(() => {
+    startedAt.current = paymentId === undefined ? null : Date.now();
+  }, [paymentId]);
+
   return useQuery({
     queryKey: [...paymentKeys.all, 'watch', paymentId ?? ''] as const,
     queryFn: async () => {
@@ -123,8 +142,12 @@ export function useWatchPayment(paymentId: string | undefined) {
     enabled: paymentId !== undefined,
     refetchInterval: (query) => {
       const payment = query.state.data;
-      if (payment === undefined) return POLL_MS;
-      return isPending(payment) ? POLL_MS : false;
+      if (payment !== undefined && !isPending(payment)) return false;
+
+      const since = startedAt.current;
+      if (since !== null && Date.now() - since > GIVE_UP_AFTER_MS) return false;
+
+      return POLL_MS;
     },
     // The prompt is live on the buyer's phone; a cached answer is useless.
     staleTime: 0,

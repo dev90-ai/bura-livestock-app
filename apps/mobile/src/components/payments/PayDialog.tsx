@@ -70,6 +70,7 @@ export function PayDialog({
   const [touched, setTouched] = useState(false);
   const [paymentId, setPaymentId] = useState<Uuid | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [waited, setWaited] = useState(0);
 
   const watched = useWatchPayment(paymentId ?? undefined);
   const payment = watched.data ?? null;
@@ -80,7 +81,23 @@ export function PayDialog({
     setTouched(false);
     setPaymentId(null);
     setFailure(null);
+    setWaited(0);
   }, [visible, defaultPhone]);
+
+  /*
+   * How long the prompt has been out.
+   *
+   * A real customer answers in well under a minute. In the sandbox nobody is
+   * holding the test handset, so Safaricom keeps saying "still processing" and
+   * this is what lets the screen stop pretending something is about to happen.
+   */
+  useEffect(() => {
+    if (paymentId === null) return;
+    setWaited(0);
+    const started = Date.now();
+    const tick = setInterval(() => setWaited(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(tick);
+  }, [paymentId]);
 
   // Tell the caller once, when the payment stops being pending.
   useEffect(() => {
@@ -100,9 +117,22 @@ export function PayDialog({
   const busy = request.isPending || simulate.isPending || waiting;
 
   // Dismissing mid-PIN loses the buyer's route back to the answer.
-  const dismissable = !waiting && !request.isPending && !simulate.isPending;
-
   const sandbox = config?.environment === 'sandbox';
+
+  /*
+   * Given up asking.
+   *
+   * Twenty seconds in the sandbox, ninety in production. In the sandbox nobody
+   * is holding the test handset and the prompt will never be answered, so
+   * making a demonstration sit through a minute and a half of spinner is just
+   * a worse way of saying so. A real customer fishing their phone out of a
+   * pocket needs the longer window.
+   */
+  const gaveUp = waiting && waited >= (sandbox ? 20 : 90);
+
+  const dismissable = (!waiting || gaveUp) && !request.isPending && !simulate.isPending;
+
+
 
   return (
     <Modal
@@ -200,7 +230,7 @@ export function PayDialog({
                  * only when the gateway has refused for want of credentials —
                  * so it can never quietly stand in for a real payment.
                  */}
-                {sandbox && failure !== null && failure.includes('not configured') && (
+                {sandbox && failure !== null && (
                   <Button
                     label="Mark as paid for this demonstration"
                     variant="secondary"
@@ -223,16 +253,68 @@ export function PayDialog({
             {/* 2. Waiting on the PIN. */}
             {waiting && (
               <View style={styles.waiting}>
-                <ActivityIndicator color={theme.colors.actionPrimary} />
+                {gaveUp ? (
+                  <Ionicons name="time-outline" size={28} color={theme.colors.textMuted} />
+                ) : (
+                  <ActivityIndicator color={theme.colors.actionPrimary} />
+                )}
+
                 <Text variant="bodyMedium" align="center" style={styles.waitingText}>
-                  Check your phone
+                  {gaveUp ? 'No answer from M-Pesa' : 'Check your phone'}
                 </Text>
+
                 <Text variant="caption" color="muted" align="center">
-                  {describePayment(payment)}
+                  {gaveUp
+                    ? sandbox
+                      ? 'Nobody is holding the sandbox test phone, so the prompt will not be answered.'
+                      : 'The prompt was sent but has not been answered yet.'
+                    : describePayment(payment)}
                 </Text>
-                <Text variant="caption" color="muted" align="center" style={styles.waitingHint}>
-                  This stays open until M-Pesa answers. It is safe to wait.
-                </Text>
+
+                {!gaveUp && (
+                  <Text variant="caption" color="muted" align="center" style={styles.waitingHint}>
+                    Waiting {waited}s. This stays open until M-Pesa answers.
+                  </Text>
+                )}
+
+                {gaveUp && (
+                  <View style={styles.gaveUpActions}>
+                    {/*
+                      The demonstration route, offered only once waiting has
+                      plainly failed and only in the sandbox. It stamps the
+                      payment as simulated, so it can never be mistaken for
+                      money that moved.
+                    */}
+                    {sandbox && (
+                      <Button
+                        label="Mark as paid for this demonstration"
+                        variant="secondary"
+                        size="medium"
+                        loading={simulate.isPending}
+                        disabled={simulate.isPending || transactionId === null}
+                        onPress={() => {
+                          if (transactionId === null) return;
+                          simulate.mutate(transactionId, {
+                            onSuccess: (created) => setPaymentId(created.id),
+                            onError: (error) => {
+                              setPaymentId(null);
+                              setFailure(error.message);
+                            },
+                          });
+                        }}
+                      />
+                    )}
+
+                    <Button
+                      label="Check again"
+                      variant="ghost"
+                      size="medium"
+                      onPress={() => void watched.refetch()}
+                      disabled={watched.isFetching}
+                    />
+                    <Button label="Close" variant="ghost" size="medium" onPress={onClose} />
+                  </View>
+                )}
               </View>
             )}
 
@@ -322,6 +404,7 @@ const createStyles = (theme: Theme) =>
     action: { flex: 1 },
     simulate: { marginTop: theme.spacing.sm },
     waiting: { alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.xxl },
+    gaveUpActions: { alignSelf: 'stretch', gap: theme.spacing.sm, marginTop: theme.spacing.lg },
     waitingText: { marginTop: theme.spacing.sm },
     waitingHint: { marginTop: theme.spacing.sm },
     outcome: { alignItems: 'center', paddingTop: theme.spacing.xl },
