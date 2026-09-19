@@ -26,7 +26,6 @@ export default function FarmerProfile() {
           label: 'Offline queue',
           hint: 'Records waiting to sync',
         },
-        { icon: 'cash-outline', label: 'Payout number', hint: 'Where M-Pesa sends your sales' },
       ]}
     />
   );

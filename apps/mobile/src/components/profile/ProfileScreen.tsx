@@ -331,7 +331,20 @@ export function ProfileScreen({ details = [], extraRows = [] }: ProfileScreenPro
               hint: 'Guides and contact the county',
               route: '/help',
             },
-          ].map((row, index) => (
+          ]
+            /*
+             * One row per label.
+             *
+             * A role can declare its own version of a row in extraRows, and the
+             * list below adds the ones every role gets. When both named the same
+             * thing React was handed two children with the same key and warned
+             * that it may duplicate or drop either — so the role's own wins and
+             * the general one is dropped.
+             */
+            .filter(
+              (row, index, all) => all.findIndex((other) => other.label === row.label) === index,
+            )
+            .map((row, index) => (
             <SettingsRow
               key={row.label}
               row={row}
