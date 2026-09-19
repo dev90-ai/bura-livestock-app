@@ -53,6 +53,7 @@ function apply(animal: SeededAnimal): LivestockRow {
     code: merged.code,
     ownerId: merged.ownerId,
     ownerName: null,
+    ownerRole: null,
     speciesKey: merged.speciesKey,
     breedName: merged.breedName,
     sex: merged.sex,

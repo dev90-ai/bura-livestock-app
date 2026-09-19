@@ -97,10 +97,16 @@ export default function AnimalDetail() {
   const verified = animal.verificationStatus === VerificationStatus.VERIFIED;
   const isVet = profile?.role === UserRole.VET_OFFICER;
   const isOwner = profile?.id === animal.ownerId;
-  // Listing is the farmer's act alone. A sale by a farmer is the end of an
-  // animal's journey through the marketplace — a trader or processor who has
-  // bought one does not put it back.
-  const canList = isOwner && profile?.role === UserRole.FARMER;
+  /*
+   * Who may put this on the marketplace.
+   *
+   * A farmer lists what they raised; a trader lists what they bought, once,
+   * onward to an abattoir. A processor never lists — they buy to slaughter,
+   * not to deal, and letting them sell leaves the trader with no job.
+   */
+  const canList =
+    isOwner &&
+    (profile?.role === UserRole.FARMER || profile?.role === UserRole.TRADER);
   const listed =
     animal.status === AnimalStatus.AVAILABLE_FOR_SALE ||
     animal.status === AnimalStatus.OFFER_PENDING;
@@ -109,9 +115,24 @@ export default function AnimalDetail() {
   // anyone else, so this only decides whether the button is worth showing.
   const isBuyerRole =
     profile?.role === UserRole.TRADER || profile?.role === UserRole.PROCESSOR;
+  /*
+   * An animal already in a trader's hands has had its one move sideways, so
+   * only an abattoir can buy it now. That refuses trader-to-trader without
+   * needing a rule of its own.
+   */
+  const sellerIsTrader = animal.ownerRole === UserRole.TRADER;
+  const mayBuyFromThisSeller =
+    !sellerIsTrader || profile?.role === UserRole.PROCESSOR;
+
   // An animal whose sale is agreed is still visible — a buyer deciding whether
   // to wait wants to see it — but it takes no more offers.
-  const canBid = isBuyerRole && !isOwner && listed && verified && !animal.saleAgreed;
+  const canBid =
+    isBuyerRole &&
+    !isOwner &&
+    listed &&
+    verified &&
+    !animal.saleAgreed &&
+    mayBuyFromThisSeller;
 
   /** The caller's own offer still in play, if they have one. */
   const myLiveOffer = negotiation.find(
@@ -371,6 +392,14 @@ export default function AnimalDetail() {
               This animal is already sold. The seller has accepted another offer.
             </Text>
           )}
+
+          {isBuyerRole && !isOwner && listed && verified && !animal.saleAgreed &&
+            !mayBuyFromThisSeller && (
+              <Text variant="caption" color="muted" align="center">
+                This animal is already with a trader. Only a processing facility can buy it
+                now.
+              </Text>
+            )}
 
           {canReceive && (
             <Button

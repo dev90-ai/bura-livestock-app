@@ -16,6 +16,14 @@ import type { AnimalSummary, AnimalStatus, Uuid, VerificationStatus } from '@bur
 export interface LivestockRow extends AnimalSummary {
   readonly ownerId: Uuid;
   readonly ownerName: string | null;
+  /**
+   * What the owner is, which decides who may bid.
+   *
+   * A farmer's listing takes offers from traders and processors; a trader's
+   * takes them from processors alone. The screen needs this so it never offers
+   * a button that leads to a refusal.
+   */
+  readonly ownerRole: string | null;
   readonly locationId: Uuid | null;
   readonly colourMarkings: string | null;
   readonly distinguishingFeatures: string | null;

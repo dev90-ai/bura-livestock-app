@@ -62,6 +62,7 @@ interface ViewRow {
   verified_at: string | null;
   registered_at: string;
   owner_name: string | null;
+  owner_role: string | null;
   sale_agreed: boolean | null;
 }
 
@@ -69,7 +70,7 @@ const COLUMNS =
   'id, code, owner_id, species_key, breed_name, sex, status, verification_status,' +
   ' estimated_age_months, weight_kg, colour_markings, distinguishing_features,' +
   ' primary_photo_url, asking_price, location_id, ward_name, verified_at,' +
-  ' registered_at, owner_name, sale_agreed';
+  ' registered_at, owner_name, owner_role, sale_agreed';
 
 /** Postgres numerics arrive as strings; a price rendered as "17500.00" is wrong. */
 function num(value: number | string | null): number | null {
@@ -84,6 +85,7 @@ function toRow(row: ViewRow): LivestockRow {
     code: row.code as AnimalSummary['code'],
     ownerId: row.owner_id as Uuid,
     ownerName: row.owner_name,
+    ownerRole: row.owner_role,
     speciesKey: row.species_key,
     breedName: row.breed_name,
     sex: row.sex,

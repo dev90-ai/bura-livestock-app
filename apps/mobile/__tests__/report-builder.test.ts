@@ -47,6 +47,7 @@ const sampleAnimal: LivestockRow = {
   code: 'GOT-000001' as LivestockRow['code'],
   ownerId: 'u5e70000-0000-4000-8000-000000000001' as Uuid,
   ownerName: 'Ahmed Hassan',
+  ownerRole: 'FARMER',
   speciesKey: 'GOAT',
   breedName: 'Galla',
   sex: 'MALE' as LivestockRow['sex'],
