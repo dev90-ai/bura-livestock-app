@@ -97,6 +97,10 @@ export default function AnimalDetail() {
   const verified = animal.verificationStatus === VerificationStatus.VERIFIED;
   const isVet = profile?.role === UserRole.VET_OFFICER;
   const isOwner = profile?.id === animal.ownerId;
+  // Listing is the farmer's act alone. A sale by a farmer is the end of an
+  // animal's journey through the marketplace — a trader or processor who has
+  // bought one does not put it back.
+  const canList = isOwner && profile?.role === UserRole.FARMER;
   const listed =
     animal.status === AnimalStatus.AVAILABLE_FOR_SALE ||
     animal.status === AnimalStatus.OFFER_PENDING;
@@ -319,7 +323,7 @@ export default function AnimalDetail() {
             </Text>
           )}
 
-          {isOwner && (
+          {canList && (
             <>
               <Button
                 label={listed ? 'Remove from marketplace' : 'List for sale'}

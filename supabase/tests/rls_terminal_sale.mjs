@@ -1,15 +1,19 @@
 /**
- * The whole chain: farmer -> trader -> processor -> meat batch.
+ * Where the chain ends, and where it does not.
  *
- *   node supabase/tests/rls_resale.mjs
+ *   node supabase/tests/rls_terminal_sale.mjs
  *
- * Every other test covers one link. This one walks the length of it, because
- * the break that mattered was between two links that each worked: a trader
- * could buy, and a processor could receive, but nothing let the animal get
- * from one to the other.
+ * A sale by a farmer is final. Livestock moves farmer to trader, or farmer to
+ * processor, and no further — no trading between traders and processors in
+ * either direction, and nobody but a farmer puts an animal on the marketplace.
  *
- * The assertion at the end is the product: a batch of meat, and the farmer who
- * raised the animal it came from.
+ * This replaces a test that asserted the opposite, because for a while any
+ * owner could re-list. That was reversed: it closed a dead end for traders and
+ * opened a worse one, letting an animal pass between a trader and a processor
+ * indefinitely without ever reaching anybody who does anything with it.
+ *
+ * So the walk here is farmer -> processor -> meat batch, and the refusals
+ * around it are the point.
  *
  * Creates its own animals and removes them again. It touches nothing else.
  */
@@ -82,17 +86,19 @@ async function register(marking) {
   return animal;
 }
 
-/** Move an animal from its current owner to a buyer, end to end. */
-async function sell(seller, buyer, animalId, price) {
-  await seller.sb.rpc('set_animal_listing', {
+/** The farmer sells one of their own animals, end to end. */
+async function sellToBuyer(buyer, animalId, price) {
+  const { error: listError } = await farmer.sb.rpc('set_animal_listing', {
     p_animal_id: animalId, p_list: true, p_asking_price: price,
   });
+  if (listError) throw new Error(`list: ${listError.message}`);
+
   const { data: offer, error: offerError } = await buyer.sb.rpc('make_offer', {
     p_animal_id: animalId, p_amount: price, p_message: null,
   });
   if (offerError) throw new Error(`offer: ${offerError.message}`);
 
-  await seller.sb.rpc('respond_to_offer', {
+  await farmer.sb.rpc('respond_to_offer', {
     p_offer_id: one(offer).id, p_action: 'ACCEPT', p_amount: null, p_message: null,
   });
 
@@ -100,67 +106,81 @@ async function sell(seller, buyer, animalId, price) {
     .select('id').eq('animal_id', animalId)
     .order('created_at', { ascending: false }).limit(1).single();
 
-  await seller.sb.rpc('confirm_payment', { p_transaction_id: sale.id });
-  await seller.sb.rpc('transfer_ownership', { p_transaction_id: sale.id });
-  // Handover is two-sided now: the seller releases, the buyer acknowledges.
-  // Until the buyer confirms, the sale is still live and the animal cannot be
-  // listed again — which is the point of the second step.
+  await farmer.sb.rpc('confirm_payment', { p_transaction_id: sale.id });
+  await farmer.sb.rpc('transfer_ownership', { p_transaction_id: sale.id });
+  // Handover is two-sided: the seller releases, the buyer acknowledges.
   await buyer.sb.rpc('confirm_receipt', { p_transaction_id: sale.id });
   return sale.id;
 }
 
-console.log('\nfarmer to trader\n');
+console.log('\na farmer sells to a trader, and that is the end of it\n');
 
-const beast = await register('Resale chain test');
-await vet.sb.rpc('verify_animal', { p_animal_id: beast.id, p_passed: true, p_notes: 'Fit' });
-await sell(farmer, trader, beast.id, 90000);
+const toTrader = await register('Terminal sale test');
+await vet.sb.rpc('verify_animal', { p_animal_id: toTrader.id, p_passed: true, p_notes: 'Fit' });
+await sellToBuyer(trader, toTrader.id, 90000);
 
 {
-  const { data } = await admin.from('animals').select('owner_id, status').eq('id', beast.id).single();
+  const { data } = await admin.from('animals')
+    .select('owner_id, status').eq('id', toTrader.id).single();
   check('the trader owns it', data?.owner_id === trader.id);
   check('and it reads SOLD', data?.status === 'SOLD', data?.status);
 }
 
-console.log('\nthe trader sells it on — the link that was missing\n');
-
 {
   const { error } = await trader.sb.rpc('set_animal_listing', {
-    p_animal_id: beast.id, p_list: true, p_asking_price: 105000,
+    p_animal_id: toTrader.id, p_list: true, p_asking_price: 105000,
   });
-  check('a trader can re-list stock they bought', error === null, error?.message);
+  check('a trader cannot put it back on the marketplace',
+    (error?.message ?? '').includes('Only a farmer'), error?.message);
 }
 
 {
-  const { data } = await admin.from('animals')
-    .select('status, asking_price').eq('id', beast.id).single();
-  check('it is back on the marketplace', data?.status === 'AVAILABLE_FOR_SALE', data?.status);
-  check('at the trader own price', Number(data?.asking_price) === 105000, data?.asking_price);
-}
-
-{
-  const { data } = await admin.from('traceability_events')
-    .select('detail').eq('animal_id', beast.id)
-    .eq('event_type', 'LISTED_FOR_SALE').order('occurred_at', { ascending: false }).limit(1);
-  check('the trail marks it as a resale', (data ?? [])[0]?.detail?.resale === true,
-    JSON.stringify((data ?? [])[0]?.detail));
+  const { data } = await admin.from('animals').select('status').eq('id', toTrader.id).single();
+  check('so it stays sold', data?.status === 'SOLD', data?.status);
 }
 
 {
   const { error } = await farmer.sb.rpc('set_animal_listing', {
-    p_animal_id: beast.id, p_list: true, p_asking_price: 1000,
+    p_animal_id: toTrader.id, p_list: true, p_asking_price: 1000,
   });
-  check('the previous owner can no longer list it', error !== null, error?.message);
+  check('and the farmer who sold it cannot list it either', error !== null, error?.message);
 }
 
-console.log('\ntrader to processor\n');
+{
+  // Nothing is listed, so there is no route by which a trader and a processor
+  // could arrange a sale between themselves.
+  const { error } = await processor.sb.rpc('make_offer', {
+    p_animal_id: toTrader.id, p_amount: 110000, p_message: null,
+  });
+  check('a processor cannot offer on a trader animal', error !== null, error?.message);
+}
 
-// Already listed by the trader above, so sell() re-lists at the same price.
-await sell(trader, processor, beast.id, 105000);
+console.log('\na farmer sells to a processor, who cannot deal it on\n');
+
+const beast = await register('Processing chain test');
+await vet.sb.rpc('verify_animal', { p_animal_id: beast.id, p_passed: true, p_notes: 'Fit' });
+await sellToBuyer(processor, beast.id, 95000);
 
 {
-  const { data } = await admin.from('animals').select('owner_id, status').eq('id', beast.id).single();
+  const { data } = await admin.from('animals')
+    .select('owner_id, status').eq('id', beast.id).single();
   check('the processor owns it', data?.owner_id === processor.id);
-  check('and it reads SOLD again', data?.status === 'SOLD', data?.status);
+  check('and it reads SOLD', data?.status === 'SOLD', data?.status);
+}
+
+{
+  const { error } = await processor.sb.rpc('set_animal_listing', {
+    p_animal_id: beast.id, p_list: true, p_asking_price: 120000,
+  });
+  check('a processor cannot sell livestock on',
+    (error?.message ?? '').includes('Only a farmer'), error?.message);
+}
+
+{
+  const { error } = await trader.sb.rpc('make_offer', {
+    p_animal_id: beast.id, p_amount: 130000, p_message: null,
+  });
+  check('and a trader cannot offer on it', error !== null, error?.message);
 }
 
 console.log('\nprocessor to meat batch\n');
@@ -168,18 +188,10 @@ console.log('\nprocessor to meat batch\n');
 let record;
 {
   const { data, error } = await processor.sb.rpc('receive_animal', {
-    p_animal_id: beast.id, p_notes: 'Arrived from trader',
+    p_animal_id: beast.id, p_notes: 'Arrived from the farm',
   });
   record = one(data);
   check('the processor books it in', error === null, error?.message);
-}
-
-{
-  const { error } = await processor.sb.rpc('set_animal_listing', {
-    p_animal_id: beast.id, p_list: true, p_asking_price: 120000,
-  });
-  check('an animal at a facility cannot be put back on the market',
-    (error?.message ?? '').includes('processing facility'), error?.message);
 }
 
 await vet.sb.rpc('record_inspection', {
@@ -221,14 +233,15 @@ console.log('\nthe batch traces back to the farmer who raised it\n');
   }
 
   const transfers = kinds.filter((k) => k === 'OWNERSHIP_TRANSFERRED').length;
-  check('it records both changes of hands', transfers === 2, `${transfers} transfers`);
+  check('it changed hands exactly once', transfers === 1, `${transfers} transfers`);
 
   const { data: sales } = await admin.from('transactions')
     .select('seller_id, buyer_id').eq('animal_id', beast.id).order('created_at');
-  check('farmer sold to trader',
-    sales?.[0]?.seller_id === farmer.id && sales?.[0]?.buyer_id === trader.id);
-  check('trader sold to processor',
-    sales?.[1]?.seller_id === trader.id && sales?.[1]?.buyer_id === processor.id);
+  check('one sale, farmer to processor',
+    (sales ?? []).length === 1 &&
+      sales?.[0]?.seller_id === farmer.id &&
+      sales?.[0]?.buyer_id === processor.id,
+    `${(sales ?? []).length} sales`);
 
   const { data: followed } = await farmer.sb.from('processing_records')
     .select('id').eq('animal_id', beast.id);
@@ -239,7 +252,7 @@ console.log('\nthe batch traces back to the farmer who raised it\n');
 console.log('\na flagged animal never reaches the market\n');
 
 {
-  const condemned = await register('Resale refusal test');
+  const condemned = await register('Listing refusal test');
   await vet.sb.rpc('verify_animal', {
     p_animal_id: condemned.id, p_passed: false, p_notes: 'Suspected disease',
   });
@@ -247,18 +260,6 @@ console.log('\na flagged animal never reaches the market\n');
     p_animal_id: condemned.id, p_list: true, p_asking_price: 5000,
   });
 
-  /*
-   * Either refusal is correct here, and which one fires is worth knowing.
-   *
-   * verify_animal with a failed result sets BOTH verification_status to
-   * REJECTED and status to FLAGGED, so the verification guard is reached
-   * first and answers "must be verified by a veterinary officer". The FLAGGED
-   * branch is reached by the other route into that status -- a failed
-   * ante-mortem inspection at an abattoir, which leaves the original farm
-   * verification intact.
-   *
-   * What matters is that neither can be listed.
-   */
   const message = (error?.message ?? '').toLowerCase();
   check('a flagged animal cannot be listed',
     error !== null && (message.includes('flagged') || message.includes('verified')),
