@@ -92,7 +92,7 @@ const BY_ROLE: Readonly<Record<string, readonly Guide[]>> = {
       icon: 'storefront-outline',
       title: 'Buy an animal',
       steps: [
-        'Market shows everything for sale. Tap one to see its full history.',
+        'Market shows the livestock farmers are offering. Tap one to see its full history.',
         'Tap Make an offer and name your price.',
         'The seller may accept, refuse, or come back with a different figure — which you can accept or counter again.',
       ],
@@ -111,8 +111,8 @@ const BY_ROLE: Readonly<Record<string, readonly Guide[]>> = {
       title: 'Sell stock on',
       steps: [
         'My stock lists what you are holding.',
-        'Tap List for sale and set your price.',
-        'An animal you have not confirmed receiving cannot be sold on.',
+        'Tap Offer to an abattoir and set your price — the margin is yours.',
+        'Only a processing facility buys from a trader, and an animal you have not confirmed receiving cannot be offered on.',
       ],
     },
   ],
@@ -142,7 +142,7 @@ const BY_ROLE: Readonly<Record<string, readonly Guide[]>> = {
       icon: 'storefront-outline',
       title: 'Buy livestock',
       steps: [
-        'Market shows everything for sale, from farmers and traders alike.',
+        'Market shows the livestock traders are offering. Tap one to see its full history.',
         'Make an offer, agree a price, and pay from Purchases.',
         'Confirm it has arrived when it reaches your gate.',
       ],

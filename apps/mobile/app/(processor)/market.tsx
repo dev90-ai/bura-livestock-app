@@ -1,19 +1,19 @@
 /**
  * Processor — the marketplace.
  *
- * A processor buys livestock on the same terms as a trader, and the database
- * has always allowed it. Until now there was no screen, so a processor could
- * be told they could buy direct from a farmer and find nowhere to do it.
+ * Trader stock only. Farm listings are between farmers and the traders who
+ * buy from them: a trader who buys at 50,000 and sells on at 80,000 cannot hold
+ * that margin if the abattoir has been watching the same animal sit on the
+ * market at 60,000 — and that margin is the reason the role exists.
  *
- * Buying direct matters here: it is the shortest path from a farm to an
- * abattoir, and every hop it removes is a hop that cannot lose the animal's
- * provenance.
+ * The screen does not filter this. The read policy does, because a filter in
+ * the client would imply the client is what protects it.
  */
 
 import { MarketplaceScreen } from '@/components/market/MarketplaceScreen';
 
 export default function ProcessorMarket() {
   return (
-    <MarketplaceScreen hint="Buy direct from a farmer, or from a trader. Tap an animal to make an offer." />
+    <MarketplaceScreen hint="Stock offered by traders. Tap an animal to see its record and make an offer." />
   );
 }

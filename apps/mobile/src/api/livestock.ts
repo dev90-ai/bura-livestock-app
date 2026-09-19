@@ -55,7 +55,17 @@ export interface TraceEvent {
   readonly id: Uuid;
   readonly eventType: string;
   readonly actorName: string | null;
-  readonly occurredAt: string;
+  /**
+   * Null for anyone outside the trade.
+   *
+   * When something happened is a commercial term here: an animal listed by a
+   * farmer and re-listed by a trader within the hour states the terms as
+   * plainly as the figures would. The parties, the vet and the county office
+   * see the times; a rival buyer sees the order of events instead.
+   */
+  readonly occurredAt: string | null;
+  /** Position in the animal life, oldest first. Always present. */
+  readonly step: number;
 }
 
 export interface HealthRecordRow {

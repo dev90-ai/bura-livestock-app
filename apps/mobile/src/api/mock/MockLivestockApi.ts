@@ -92,6 +92,7 @@ function record(animalId: string, eventType: string): void {
     eventType,
     actorName: viewerName(),
     occurredAt: new Date().toISOString(),
+    step: list.length + 1,
   });
   trace.set(animalId, list);
 }
@@ -241,6 +242,7 @@ export class MockLivestockApi implements LivestockApi {
         eventType: 'REGISTERED',
         actorName: null,
         occurredAt: animal.registeredAt,
+        step: 1,
       },
     ];
   }
@@ -259,7 +261,8 @@ export class MockLivestockApi implements LivestockApi {
           eventType: event.eventType,
           animalCode: animal?.code ?? null,
           actorName: event.actorName,
-          occurredAt: event.occurredAt,
+          // An activity feed needs a time; the trail is where it may be absent.
+          occurredAt: event.occurredAt ?? animal?.registeredAt ?? new Date().toISOString(),
         });
       }
     }

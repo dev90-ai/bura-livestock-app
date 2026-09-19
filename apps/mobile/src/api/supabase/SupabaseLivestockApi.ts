@@ -262,28 +262,31 @@ export class SupabaseLivestockApi implements LivestockApi {
   }
 
   async traceOf(animalId: Uuid): Promise<readonly TraceEvent[]> {
-    const { data, error } = await db
-      .from('traceability_events')
-      .select('id, event_type, occurred_at, profiles:actor_id (full_name)')
-      .eq('animal_id', animalId)
-      .order('occurred_at', { ascending: false });
+    /*
+     * Through the function, never the table.
+     *
+     * Row level security can hide rows but cannot blank a column, and `detail`
+     * is where the prices are. The function redacts per caller: the parties and
+     * the county office see everything, a buyer inspecting an animal before
+     * committing money sees what happened to it and in what order.
+     */
+    const { data, error } = await db.rpc('animal_trail', { p_animal_id: animalId });
 
     if (error !== null) throw translate(error);
 
-    return (data ?? []).map((row) => {
-      const typed = row as unknown as {
-        id: string;
-        event_type: string;
-        occurred_at: string;
-        profiles: { full_name: string } | null;
-      };
-      return {
-        id: typed.id as Uuid,
-        eventType: typed.event_type,
-        actorName: typed.profiles?.full_name ?? null,
-        occurredAt: typed.occurred_at,
-      };
-    });
+    return ((data ?? []) as unknown as {
+      id: string;
+      event_type: string;
+      actor_name: string | null;
+      occurred_at: string | null;
+      step: number | string;
+    }[]).map((row) => ({
+      id: row.id as Uuid,
+      eventType: row.event_type,
+      actorName: row.actor_name,
+      occurredAt: row.occurred_at,
+      step: typeof row.step === 'number' ? row.step : Number.parseInt(row.step, 10),
+    }));
   }
 
   async recentActivity(limit = 8): Promise<readonly ActivityItem[]> {

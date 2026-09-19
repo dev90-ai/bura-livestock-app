@@ -4,7 +4,7 @@
  *   node supabase/tests/rls_double_sale.mjs
  *
  * This is the bug as it actually happened. A trader's offer was accepted at
- * 19:56. At 20:12 a processor made a fresh offer on the same animal, because
+ * 19:56. At 20:12 a second buyer made a fresh offer on the same animal, because
  * nothing stopped them. The seller tapped Accept and was shown:
  *
  *   duplicate key value violates unique constraint
@@ -64,6 +64,42 @@ const one = (r) => (Array.isArray(r) ? r[0] : r);
 const farmer = await signIn('+254712345678', 'Farmer2026');
 const trader = await signIn('+254734567890', 'Trader2026');
 const processor = await signIn('+254767890123', 'Processor2026');
+
+/*
+ * A second trader, made for this run and removed at the end.
+ *
+ * Two buyers have to be eligible for the same animal, and farm stock is bought
+ * by traders — so the rival here is another trader rather than the abattoir,
+ * which cannot bid on a farm listing at all.
+ */
+const SECOND_TRADER_PHONE = '+254799000222';
+const SECOND_TRADER_PASSWORD = 'SecondTrader2026';
+
+async function makeSecondTrader() {
+  const { data: existing } = await admin.auth.admin.listUsers({ perPage: 200 });
+  const already = (existing?.users ?? []).find(
+    (u) => u.phone === SECOND_TRADER_PHONE.replace('+', ''),
+  );
+  if (already !== undefined) await admin.auth.admin.deleteUser(already.id);
+
+  const { data, error } = await admin.auth.admin.createUser({
+    phone: SECOND_TRADER_PHONE,
+    password: SECOND_TRADER_PASSWORD,
+    phone_confirm: true,
+    // The trigger reads phone from metadata: auth stores it without the
+    // leading +, and profiles.phone requires one.
+    user_metadata: {
+      role: 'TRADER',
+      full_name: 'Rival Trader (test)',
+      phone: SECOND_TRADER_PHONE,
+    },
+  });
+  if (error !== null) throw new Error('second trader: ' + error.message);
+  return data.user.id;
+}
+
+const rivalId = await makeSecondTrader();
+const rival = await signIn(SECOND_TRADER_PHONE, SECOND_TRADER_PASSWORD);
 const vet = await signIn('+254756789012', 'VetOfficer2026');
 
 const { data: species } = await admin.from('species').select('id').eq('key', 'GOAT').single();
@@ -86,7 +122,7 @@ await farmer.sb.rpc('set_animal_listing', {
 console.log('\nbefore any sale is agreed\n');
 
 {
-  const { data } = await processor.sb.from('animal_rows')
+  const { data } = await rival.sb.from('animal_rows')
     .select('sale_agreed').eq('id', animal.id).single();
   check('the marketplace shows it as available', data?.sale_agreed === false, data?.sale_agreed);
 }
@@ -95,7 +131,7 @@ console.log('\nbefore any sale is agreed\n');
 const { data: fromTrader } = await trader.sb.rpc('make_offer', {
   p_animal_id: animal.id, p_amount: 10000, p_message: null,
 });
-const { data: fromProcessor, error: secondBidError } = await processor.sb.rpc('make_offer', {
+const { data: fromRival, error: secondBidError } = await rival.sb.rpc('make_offer', {
   p_animal_id: animal.id, p_amount: 11000, p_message: null,
 });
 check('two buyers may bid at the same time', secondBidError === null, secondBidError?.message);
@@ -111,7 +147,7 @@ console.log('\nthe seller accepts one of them\n');
 
 {
   const { data } = await admin.from('offers')
-    .select('status').eq('id', one(fromProcessor).id).single();
+    .select('status').eq('id', one(fromRival).id).single();
   check('the losing offer is superseded, not left waiting',
     data?.status === 'SUPERSEDED', data?.status);
 }
@@ -119,21 +155,21 @@ console.log('\nthe seller accepts one of them\n');
 console.log('\nthe animal is now spoken for\n');
 
 {
-  const { data } = await processor.sb.from('animal_rows')
+  const { data } = await rival.sb.from('animal_rows')
     .select('sale_agreed').eq('id', animal.id).single();
   check('the marketplace shows it as sold', data?.sale_agreed === true, data?.sale_agreed);
 }
 
 {
   // The rival must learn the animal is gone without learning who took it.
-  const { data } = await processor.sb.from('transactions').select('id').eq('animal_id', animal.id);
+  const { data } = await rival.sb.from('transactions').select('id').eq('animal_id', animal.id);
   check('but the rival still cannot read the sale itself', (data ?? []).length === 0);
 }
 
 console.log('\nand takes no more offers\n');
 
 {
-  const { error } = await processor.sb.rpc('make_offer', {
+  const { error } = await rival.sb.rpc('make_offer', {
     p_animal_id: animal.id, p_amount: 12000, p_message: null,
   });
   check('a second buyer cannot bid on it',
@@ -144,8 +180,8 @@ console.log('\nand takes no more offers\n');
   // The exact sequence that produced the constraint name on the seller screen.
   const { data: late } = await admin.from('offers')
     .insert({
-      animal_id: animal.id, buyer_id: processor.id, seller_id: farmer.id,
-      amount: 13000, status: 'PENDING', created_by: processor.id,
+      animal_id: animal.id, buyer_id: rival.id, seller_id: farmer.id,
+      amount: 13000, status: 'PENDING', created_by: rival.id,
     })
     .select().single();
 
@@ -165,7 +201,7 @@ console.log('\nand takes no more offers\n');
 
 {
   const { error } = await farmer.sb.rpc('respond_to_offer', {
-    p_offer_id: one(fromProcessor).id, p_action: 'COUNTER',
+    p_offer_id: one(fromRival).id, p_action: 'COUNTER',
     p_amount: 12500, p_message: null,
   });
   check('nor can the seller re-open haggling on a sold animal', error !== null, error?.message);

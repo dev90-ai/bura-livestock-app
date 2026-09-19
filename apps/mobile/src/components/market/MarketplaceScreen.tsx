@@ -1,13 +1,13 @@
 /**
  * The marketplace, shared by every role that buys.
  *
- * Traders and processors both buy livestock, and the database has always let
- * both of them — `make_offer` accepts either. Only the trader had a screen, so
- * a processor could be told they could buy direct from a farmer and then find
- * nowhere in the app to do it.
+ * Traders and processors both buy, so they share the screen — the filters a
+ * buyer uses are the same whoever they are, and a second copy is how the two
+ * drift apart.
  *
- * One component rather than two copies: the filters a buyer uses are the same
- * whoever they are, and a second copy is how the two drift apart.
+ * What each SEES differs, and that is decided by the read policy rather than
+ * here: a trader sees farm listings, an abattoir sees trader stock. Filtering
+ * in the client would imply the client is what protects it.
  *
  * Unverified animals are shown but marked. A buyer should be able to see what
  * exists and understand why it carries more risk — and an unverified animal

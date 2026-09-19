@@ -175,30 +175,69 @@ console.log('\nthe thread reads back in order\n');
 
 await cleanUp(animal.id);
 
-console.log('\na processor negotiates on the same terms\n');
+console.log('\nan abattoir haggles on the same terms, one hop later\n');
 
+/*
+ * A processing facility does not buy from farms — farm stock is bought by
+ * traders — so it can only haggle over an animal a trader already holds. The
+ * setup is longer for that reason: the animal has to reach the trader first.
+ */
 const second = await listedAnimal(90000);
 
 {
-  const { data: p1, error } = await processor.sb.rpc('make_offer', {
+  const { error } = await processor.sb.rpc('make_offer', {
     p_animal_id: second.id, p_amount: 80000, p_message: null,
   });
-  check('a processor can open a negotiation', error === null, error?.message);
+  check('an abattoir cannot open a negotiation with a farmer',
+    (error?.message ?? '').includes('through a trader'), error?.message);
+}
 
-  const { data: p2 } = await farmer.sb.rpc('respond_to_offer', {
-    p_offer_id: one(p1).id, p_action: 'COUNTER', p_amount: 88000, p_message: null,
+// The trader buys it at 85,000 and offers it on.
+{
+  const { data: bought } = await trader.sb.rpc('make_offer', {
+    p_animal_id: second.id, p_amount: 85000, p_message: null,
+  });
+  await farmer.sb.rpc('respond_to_offer', {
+    p_offer_id: one(bought).id, p_action: 'ACCEPT', p_amount: null, p_message: null,
+  });
+  const { data: sale } = await admin.from('transactions')
+    .select('id').eq('animal_id', second.id)
+    .order('created_at', { ascending: false }).limit(1).single();
+  await farmer.sb.rpc('confirm_payment', { p_transaction_id: sale.id });
+  await farmer.sb.rpc('transfer_ownership', { p_transaction_id: sale.id });
+  await trader.sb.rpc('confirm_receipt', { p_transaction_id: sale.id });
+
+  await trader.sb.rpc('set_animal_listing', {
+    p_animal_id: second.id, p_list: true, p_asking_price: 100000,
+  });
+}
+
+{
+  const { data: p1, error } = await processor.sb.rpc('make_offer', {
+    p_animal_id: second.id, p_amount: 95000, p_message: null,
+  });
+  check('but can open one with the trader who holds it', error === null, error?.message);
+
+  const { data: p2 } = await trader.sb.rpc('respond_to_offer', {
+    p_offer_id: one(p1).id, p_action: 'COUNTER', p_amount: 99000, p_message: null,
   });
 
   const { data: p3, error: pe3 } = await processor.sb.rpc('respond_to_offer', {
-    p_offer_id: one(p2).id, p_action: 'COUNTER', p_amount: 84000, p_message: null,
+    p_offer_id: one(p2).id, p_action: 'COUNTER', p_amount: 97000, p_message: null,
   });
-  check('a processor can counter back', pe3 === null && one(p3)?.status === 'PENDING',
+  check('an abattoir can counter back', pe3 === null && one(p3)?.status === 'PENDING',
     pe3?.message ?? one(p3)?.status);
 
-  const { error: pe4 } = await farmer.sb.rpc('respond_to_offer', {
+  const { error: pe4 } = await trader.sb.rpc('respond_to_offer', {
     p_offer_id: one(p3).id, p_action: 'ACCEPT', p_amount: null, p_message: null,
   });
-  check('the farmer settles with the processor', pe4 === null, pe4?.message);
+  check('and the trader settles at a figure above what they paid', pe4 === null, pe4?.message);
+
+  const { data: sales } = await admin.from('transactions')
+    .select('agreed_price').eq('animal_id', second.id).order('created_at');
+  check('the margin is real: bought at 85,000, sold at 97,000',
+    Number(sales?.[0]?.agreed_price) === 85000 && Number(sales?.[1]?.agreed_price) === 97000,
+    (sales ?? []).map((s) => s.agreed_price).join(' then '));
 }
 
 await cleanUp(second.id);

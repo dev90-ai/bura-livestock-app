@@ -220,11 +220,67 @@ console.log('\ntrader to processor, the second and last hop\n');
   }
 }
 
-console.log('\na farmer sells to a processor, who cannot deal it on\n');
+console.log('\nan abattoir cannot buy off a farm at all\n');
 
 const beast = await register('Processing chain test');
 await vet.sb.rpc('verify_animal', { p_animal_id: beast.id, p_passed: true, p_notes: 'Fit' });
-await sellToBuyer(processor, beast.id, 95000);
+await farmer.sb.rpc('set_animal_listing', {
+  p_animal_id: beast.id, p_list: true, p_asking_price: 95000,
+});
+
+{
+  const { error } = await processor.sb.rpc('make_offer', {
+    p_animal_id: beast.id, p_amount: 95000, p_message: null,
+  });
+  check('an abattoir cannot bid on farm stock',
+    (error?.message ?? '').includes('through a trader'), error?.message);
+}
+
+{
+  // The half that actually protects the trader: the farm price is not merely
+  // unbiddable, it is unreadable.
+  const { data } = await processor.sb.from('animal_rows').select('id').eq('id', beast.id);
+  check('nor even see it on the market', (data ?? []).length === 0,
+    'the farm listing was visible');
+}
+
+console.log('\nso it goes through a trader, who takes a margin\n');
+
+{
+  const { data: offer } = await trader.sb.rpc('make_offer', {
+    p_animal_id: beast.id, p_amount: 95000, p_message: null,
+  });
+  await farmer.sb.rpc('respond_to_offer', {
+    p_offer_id: one(offer).id, p_action: 'ACCEPT', p_amount: null, p_message: null,
+  });
+  const { data: sale } = await admin.from('transactions')
+    .select('id').eq('animal_id', beast.id)
+    .order('created_at', { ascending: false }).limit(1).single();
+  await farmer.sb.rpc('confirm_payment', { p_transaction_id: sale.id });
+  await farmer.sb.rpc('transfer_ownership', { p_transaction_id: sale.id });
+  await trader.sb.rpc('confirm_receipt', { p_transaction_id: sale.id });
+
+  await trader.sb.rpc('set_animal_listing', {
+    p_animal_id: beast.id, p_list: true, p_asking_price: 112000,
+  });
+}
+
+{
+  const { data: offer, error } = await processor.sb.rpc('make_offer', {
+    p_animal_id: beast.id, p_amount: 112000, p_message: null,
+  });
+  check('now the abattoir can buy it, at the trader price', error === null, error?.message);
+
+  await trader.sb.rpc('respond_to_offer', {
+    p_offer_id: one(offer).id, p_action: 'ACCEPT', p_amount: null, p_message: null,
+  });
+  const { data: sale } = await admin.from('transactions')
+    .select('id').eq('animal_id', beast.id)
+    .order('created_at', { ascending: false }).limit(1).single();
+  await trader.sb.rpc('confirm_payment', { p_transaction_id: sale.id });
+  await trader.sb.rpc('transfer_ownership', { p_transaction_id: sale.id });
+  await processor.sb.rpc('confirm_receipt', { p_transaction_id: sale.id });
+}
 
 {
   const { data } = await admin.from('animals')
@@ -298,15 +354,21 @@ console.log('\nthe batch traces back to the farmer who raised it\n');
   }
 
   const transfers = kinds.filter((k) => k === 'OWNERSHIP_TRANSFERRED').length;
-  check('it changed hands exactly once', transfers === 1, `${transfers} transfers`);
+  check('it changed hands exactly twice — the two hops of the chain',
+    transfers === 2, `${transfers} transfers`);
 
   const { data: sales } = await admin.from('transactions')
-    .select('seller_id, buyer_id').eq('animal_id', beast.id).order('created_at');
-  check('one sale, farmer to processor',
-    (sales ?? []).length === 1 &&
-      sales?.[0]?.seller_id === farmer.id &&
-      sales?.[0]?.buyer_id === processor.id,
-    `${(sales ?? []).length} sales`);
+    .select('seller_id, buyer_id, agreed_price').eq('animal_id', beast.id).order('created_at');
+  check('first farmer to trader',
+    sales?.[0]?.seller_id === farmer.id && sales?.[0]?.buyer_id === trader.id);
+  check('then trader to processor',
+    sales?.[1]?.seller_id === trader.id && sales?.[1]?.buyer_id === processor.id);
+  check('and no third hop', (sales ?? []).length === 2, `${(sales ?? []).length} sales`);
+
+  // The whole reason the trader is in the chain.
+  check('the trader sold it for more than they paid',
+    Number(sales?.[1]?.agreed_price) > Number(sales?.[0]?.agreed_price),
+    `${sales?.[0]?.agreed_price} then ${sales?.[1]?.agreed_price}`);
 
   const { data: followed } = await farmer.sb.from('processing_records')
     .select('id').eq('animal_id', beast.id);

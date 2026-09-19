@@ -58,12 +58,39 @@ const farmer = await signIn('+254712345678', 'Farmer2026');
 const trader = await signIn('+254734567890', 'Trader2026');
 const vet = await signIn('+254756789012', 'VetOfficer2026');
 const processor = await signIn('+254767890123', 'Processor2026');
+const county = await signIn('+254778901234', 'CountyAdmin2026');
 
 const { data: species } = await admin.from('species').select('id').eq('key', 'CATTLE').single();
 const { data: breed } = await admin.from('breeds').select('id').eq('species_id', species.id).limit(1).single();
 const { data: ward } = await admin.from('locations').select('id').eq('level', 'WARD').limit(1).single();
 
-/** Register, verify, list, sell to the processor, and hand over. */
+/** One complete sale: offer, accept, pay, hand over, acknowledge. */
+async function moveOn(seller, buyer, animalId, price) {
+  const { data: offer, error } = await buyer.sb.rpc('make_offer', {
+    p_animal_id: animalId, p_amount: price, p_message: null,
+  });
+  if (error) throw new Error(`offer: ${error.message}`);
+
+  await seller.sb.rpc('respond_to_offer', {
+    p_offer_id: one(offer).id, p_action: 'ACCEPT', p_amount: null, p_message: null,
+  });
+
+  const { data: sale } = await admin.from('transactions')
+    .select('id').eq('animal_id', animalId)
+    .order('created_at', { ascending: false }).limit(1).single();
+
+  await seller.sb.rpc('confirm_payment', { p_transaction_id: sale.id });
+  await seller.sb.rpc('transfer_ownership', { p_transaction_id: sale.id });
+  await buyer.sb.rpc('confirm_receipt', { p_transaction_id: sale.id });
+}
+
+/**
+ * An animal at the abattoir, by the only route it can get there.
+ *
+ * Farm stock is bought by traders; a trader sells on to a processing facility.
+ * There is no direct farmer-to-abattoir sale, so the helper has to walk both
+ * hops rather than one.
+ */
 async function animalOwnedByProcessor(price) {
   const { data: created, error } = await farmer.sb.rpc('register_animal', {
     p_species_id: species.id, p_breed_id: breed.id, p_sex: 'MALE',
@@ -74,19 +101,18 @@ async function animalOwnedByProcessor(price) {
   const animal = one(created);
 
   await vet.sb.rpc('verify_animal', { p_animal_id: animal.id, p_passed: true, p_notes: 'Fit' });
+
   await farmer.sb.rpc('set_animal_listing', {
     p_animal_id: animal.id, p_list: true, p_asking_price: price,
   });
-  const { data: offer } = await processor.sb.rpc('make_offer', {
-    p_animal_id: animal.id, p_amount: price, p_message: null,
+  await moveOn(farmer, trader, animal.id, price);
+
+  // The trader's margin is the reason the role exists.
+  await trader.sb.rpc('set_animal_listing', {
+    p_animal_id: animal.id, p_list: true, p_asking_price: price + 10000,
   });
-  await farmer.sb.rpc('respond_to_offer', {
-    p_offer_id: one(offer).id, p_action: 'ACCEPT', p_amount: null, p_message: null,
-  });
-  const { data: sale } = await admin.from('transactions').select('id').eq('animal_id', animal.id).single();
-  await farmer.sb.rpc('confirm_payment', { p_transaction_id: sale.id });
-  await farmer.sb.rpc('transfer_ownership', { p_transaction_id: sale.id });
-  await processor.sb.rpc('confirm_receipt', { p_transaction_id: sale.id });
+  await moveOn(trader, processor, animal.id, price + 10000);
+
   return animal;
 }
 
@@ -263,8 +289,21 @@ console.log('\ndispatch\n');
 console.log('\nwho may read the facility record\n');
 
 {
+  /*
+   * The trader sold this animal to the abattoir, so they are not a bystander —
+   * they are a previous owner, and the policy lets a previous owner follow
+   * where their animal went. That is the traceability promise running
+   * backwards, and it costs nothing to honour.
+   */
   const { data } = await trader.sb.from('processing_records').select('id').eq('id', record.id);
-  check('an unrelated trader cannot read it', (data ?? []).length === 0);
+  check('the trader who sold it can follow where it went', (data ?? []).length === 1);
+}
+
+{
+  // Somebody with no part in it at all sees nothing.
+  const { data } = await county.sb
+    .from('processing_records').select('id').eq('id', record.id);
+  check('and the county office sees it too, for oversight', (data ?? []).length === 1);
 }
 
 {

@@ -9,6 +9,6 @@ import { MarketplaceScreen } from '@/components/market/MarketplaceScreen';
 
 export default function TraderMarket() {
   return (
-    <MarketplaceScreen hint="Tap an animal to see its record and make an offer." />
+    <MarketplaceScreen hint="Livestock offered by farmers. Tap an animal to see its record and make an offer." />
   );
 }
