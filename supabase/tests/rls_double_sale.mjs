@@ -216,5 +216,14 @@ await admin.from('health_records').delete().eq('animal_id', animal.id);
 await admin.from('animals').delete().eq('id', animal.id);
 console.log('     removed 1 animal created by this run');
 
+/*
+ * And the rival, who is a fixture rather than a person.
+ *
+ * Leaving them behind put a row called "Rival Trader (test)" in the county
+ * register, where an administrator would find it among real traders.
+ */
+await admin.auth.admin.deleteUser(rivalId);
+console.log('     removed the second trader created by this run');
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed === 0 ? 0 : 1);
