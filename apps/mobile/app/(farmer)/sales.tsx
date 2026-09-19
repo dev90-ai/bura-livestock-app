@@ -12,14 +12,11 @@
 
 import { AmountDialog } from '@/components/trading/AmountDialog';
 import { OfferCard } from '@/components/trading/OfferCard';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { SaleCard } from '@/components/trading/SaleCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChips, ScreenHeader } from '@/components/ui/ListKit';
-import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
 import {
-  nextStepFor,
   useConfirmPayment,
   useMyTransactions,
   useOffersToAnswer,
@@ -28,12 +25,8 @@ import {
 } from '@/features/trading/useTrading';
 import { useProfile } from '@/stores/session';
 import { useThemedStyles } from '@/theme/ThemeProvider';
-import type { OfferRow, TransactionRow } from '@/api/trading';
-import {
-  TRANSACTION_STATUS_PRESENTATION,
-  type TransactionStatus,
-  type Theme,
-} from '@bura/core';
+import type { OfferRow } from '@/api/trading';
+import { type Theme } from '@bura/core';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
@@ -228,71 +221,6 @@ export default function FarmerSales() {
   );
 }
 
-/** One sale, with the seller's outstanding act on it as a button. */
-function SaleCard({
-  sale,
-  viewerId,
-  busy,
-  onConfirmPayment,
-  onTransfer,
-  onPress,
-}: {
-  sale: TransactionRow;
-  viewerId: string | null;
-  busy: boolean;
-  onConfirmPayment: () => void;
-  onTransfer: () => void;
-  onPress: () => void;
-}) {
-  const styles = useThemedStyles(createStyles);
-  const step = nextStepFor(sale, viewerId);
-
-  return (
-    <Card style={styles.card} onPress={onPress}>
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text variant="bodyLarge">{sale.animalCode}</Text>
-          <Text variant="caption" color="muted">
-            to {sale.buyerName ?? 'the buyer'}
-          </Text>
-        </View>
-        <StatusPill
-          presentation={TRANSACTION_STATUS_PRESENTATION[sale.status as TransactionStatus]}
-          size="small"
-        />
-      </View>
-
-      <Text variant="h3" style={styles.amount}>
-        KSh {sale.agreedPrice.toLocaleString()}
-      </Text>
-
-      {step.action === 'CONFIRM_PAYMENT' ? (
-        <Button
-          label="I have been paid"
-          size="medium"
-          icon="cash-outline"
-          onPress={onConfirmPayment}
-          disabled={busy}
-          style={styles.action}
-        />
-      ) : step.action === 'TRANSFER' ? (
-        <Button
-          label="Hand the animal over"
-          size="medium"
-          icon="swap-horizontal"
-          onPress={onTransfer}
-          disabled={busy}
-          style={styles.action}
-        />
-      ) : (
-        <Text variant="caption" color="muted" style={styles.action}>
-          {step.label}
-        </Text>
-      )}
-    </Card>
-  );
-}
-
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: theme.colors.background },
@@ -305,9 +233,4 @@ const createStyles = (theme: Theme) =>
     },
     listContent: { padding: theme.screenPadding },
     emptyWrap: { flexGrow: 1 },
-    card: { marginBottom: theme.spacing.md },
-    header: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
-    headerText: { flex: 1 },
-    amount: { marginTop: theme.spacing.sm },
-    action: { marginTop: theme.spacing.md },
   });

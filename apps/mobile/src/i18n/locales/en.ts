@@ -43,6 +43,7 @@ export const en = {
     sales: 'Sales',
     market: 'Market',
     purchases: 'Purchases',
+    trading: 'Trading',
     inspections: 'Inspections',
     animals: 'Animals',
     receive: 'Receive',

@@ -48,6 +48,7 @@ export const sw: TranslationSchema = {
     sales: 'Mauzo',
     market: 'Soko',
     purchases: 'Manunuzi',
+    trading: 'Biashara',
     inspections: 'Ukaguzi',
     animals: 'Wanyama',
     receive: 'Pokea',

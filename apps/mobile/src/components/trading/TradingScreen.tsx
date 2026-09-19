@@ -18,6 +18,7 @@
 import { AmountDialog } from '@/components/trading/AmountDialog';
 import { PayDialog } from '@/components/payments/PayDialog';
 import { OfferCard } from '@/components/trading/OfferCard';
+import { SaleCard } from '@/components/trading/SaleCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -26,10 +27,13 @@ import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
 import {
   nextStepFor,
+  useConfirmPayment,
   useConfirmReceipt,
   useMyOffers,
   useMyTransactions,
+  useOffersToAnswer,
   useRespondToOffer,
+  useTransferOwnership,
   useWithdrawOffer,
 } from '@/features/trading/useTrading';
 import { useProfile } from '@/stores/session';
@@ -45,14 +49,22 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
-type Tab = 'OFFERS' | 'PURCHASES';
+type Tab = 'OFFERS' | 'PURCHASES' | 'OFFERS_IN' | 'SALES';
 
 export interface TradingScreenProps {
   /** Where "browse the marketplace" should go for this role. */
   readonly marketRoute: '/(trader)/market' | '/(processor)/market';
+  /**
+   * Whether this role also sells.
+   *
+   * True for a trader, who buys from farms and sells on to abattoirs, and
+   * false for a processing facility, where the chain ends. An empty Sales
+   * tab on a processor would imply a hop that does not exist.
+   */
+  readonly selling?: boolean;
 }
 
-export function TradingScreen({ marketRoute }: TradingScreenProps) {
+export function TradingScreen({ marketRoute, selling = false }: TradingScreenProps) {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const profile = useProfile();
@@ -63,15 +75,24 @@ export function TradingScreen({ marketRoute }: TradingScreenProps) {
 
   const offers = useMyOffers();
   const sales = useMyTransactions();
+  const inbound = useOffersToAnswer();
 
   const respond = useRespondToOffer();
   const withdraw = useWithdrawOffer();
   const confirmReceipt = useConfirmReceipt();
+  const confirmPayment = useConfirmPayment();
+  const transfer = useTransferOwnership();
 
   const myOffers = offers.data ?? [];
   const myPurchases = useMemo(
     () => (sales.data ?? []).filter((t) => t.buyerId === profile?.id),
     [sales.data, profile?.id],
+  );
+
+  const toAnswer = selling ? (inbound.data ?? []) : [];
+  const mySales = useMemo(
+    () => (selling ? (sales.data ?? []).filter((t) => t.sellerId === profile?.id) : []),
+    [selling, sales.data, profile?.id],
   );
 
   // A superseded offer is noise once it has been replaced -- the trader raised
@@ -86,7 +107,14 @@ export function TradingScreen({ marketRoute }: TradingScreenProps) {
     (o) => o.status === 'PENDING' || o.status === 'COUNTERED',
   ).length;
 
-  const busy = respond.isPending || withdraw.isPending;
+  // An offer somebody made you is the one thing here that stalls if ignored.
+  const waitingOnYou = toAnswer.length;
+
+  const busy =
+    respond.isPending ||
+    withdraw.isPending ||
+    confirmPayment.isPending ||
+    transfer.isPending;
 
   const fail = (error: unknown) => {
     Alert.alert('Could not do that', error instanceof Error ? error.message : String(error));
@@ -99,14 +127,45 @@ export function TradingScreen({ marketRoute }: TradingScreenProps) {
     );
   };
 
+  /*
+   * The same two words, asked for first.
+   *
+   * Answering an offer somebody made you is not the act of answering a
+   * counter on your own bid: accepting sells the animal and cancels every
+   * other offer on it, with no undo behind it.
+   */
+  const answerInbound = (offer: OfferRow, action: 'ACCEPT' | 'REJECT') => {
+    const verb = action === 'ACCEPT' ? 'Accept' : 'Reject';
+    Alert.alert(
+      `${verb} this offer?`,
+      action === 'ACCEPT'
+        ? `You will be agreeing to sell ${offer.animalCode} for KSh ${offer.amount.toLocaleString()}. Any other offer on this animal is cancelled.`
+        : `The offer of KSh ${offer.amount.toLocaleString()} on ${offer.animalCode} will be turned down.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: verb,
+          style: action === 'REJECT' ? 'destructive' : 'default',
+          onPress: () =>
+            respond.mutate(
+              { offerId: offer.id, action, amount: null, message: null },
+              { onError: fail },
+            ),
+        },
+      ],
+    );
+  };
+
   return (
     <View style={styles.root}>
       <ScreenHeader
         title="My trading"
         subtitle={
-          liveCount === 0
-            ? 'No offers awaiting a reply'
-            : `${liveCount} offer${liveCount === 1 ? '' : 's'} in play`
+          waitingOnYou > 0
+            ? `${waitingOnYou} offer${waitingOnYou === 1 ? '' : 's'} waiting on you`
+            : liveCount === 0
+              ? 'No offers awaiting a reply'
+              : `${liveCount} offer${liveCount === 1 ? '' : 's'} in play`
         }
       />
 
@@ -115,8 +174,14 @@ export function TradingScreen({ marketRoute }: TradingScreenProps) {
           selected={tab}
           onSelect={setTab}
           options={[
-            { value: 'OFFERS', label: 'Offers', count: visibleOffers.length },
+            { value: 'OFFERS', label: 'My offers', count: visibleOffers.length },
             { value: 'PURCHASES', label: 'Purchases', count: myPurchases.length },
+            ...(selling
+              ? [
+                  { value: 'OFFERS_IN' as const, label: 'Offers in', count: toAnswer.length },
+                  { value: 'SALES' as const, label: 'Sales', count: mySales.length },
+                ]
+              : []),
           ]}
         />
       </View>
@@ -165,7 +230,7 @@ export function TradingScreen({ marketRoute }: TradingScreenProps) {
             />
           }
         />
-      ) : (
+      ) : tab === 'PURCHASES' ? (
         <FlatList
           data={myPurchases}
           keyExtractor={(t) => t.id}
@@ -206,6 +271,89 @@ export function TradingScreen({ marketRoute }: TradingScreenProps) {
             />
           }
         />
+      ) : tab === 'OFFERS_IN' ? (
+        <FlatList
+          data={toAnswer}
+          keyExtractor={(o) => o.id}
+          contentContainerStyle={toAnswer.length === 0 ? styles.emptyWrap : styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={inbound.isRefetching}
+              onRefresh={() => void inbound.refetch()}
+            />
+          }
+          renderItem={({ item }) => (
+            <OfferCard
+              offer={item}
+              viewerId={profile?.id ?? null}
+              busy={busy}
+              onAccept={(o) => answerInbound(o, 'ACCEPT')}
+              onReject={(o) => answerInbound(o, 'REJECT')}
+              onCounter={setCountering}
+              onPress={(o) => router.push(`/animal/${o.animalCode}`)}
+            />
+          )}
+          ListEmptyComponent={
+            <EmptyState
+              icon="mail-open-outline"
+              title="Nobody has offered on your stock"
+              description="Offer an animal from My stock and processing facilities can bid on it. Their offers arrive here, and you can accept, reject or name a different figure."
+            />
+          }
+        />
+      ) : (
+        <FlatList
+          data={mySales}
+          keyExtractor={(t) => t.id}
+          contentContainerStyle={mySales.length === 0 ? styles.emptyWrap : styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={sales.isRefetching}
+              onRefresh={() => void sales.refetch()}
+            />
+          }
+          renderItem={({ item }) => (
+            <SaleCard
+              sale={item}
+              viewerId={profile?.id ?? null}
+              busy={busy}
+              onConfirmPayment={() =>
+                Alert.alert(
+                  'Confirm you have been paid',
+                  `Only do this once you have received KSh ${item.agreedPrice.toLocaleString()} for ${item.animalCode}. It cannot be undone.`,
+                  [
+                    { text: 'Not yet', style: 'cancel' },
+                    {
+                      text: 'I have been paid',
+                      onPress: () => confirmPayment.mutate(item.id, { onError: fail }),
+                    },
+                  ],
+                )
+              }
+              onTransfer={() =>
+                Alert.alert(
+                  'Hand the animal over?',
+                  `${item.animalCode} will be transferred to ${item.buyerName ?? 'the buyer'} and will no longer be in your stock.`,
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Hand over',
+                      onPress: () => transfer.mutate(item.id, { onError: fail }),
+                    },
+                  ],
+                )
+              }
+              onPress={() => router.push(`/animal/${item.animalCode}`)}
+            />
+          )}
+          ListEmptyComponent={
+            <EmptyState
+              icon="cash-outline"
+              title="No sales yet"
+              description="When you accept an offer on your stock it becomes a sale, and the steps that finish it appear here."
+            />
+          }
+        />
       )}
 
       <PayDialog
@@ -223,7 +371,9 @@ export function TradingScreen({ marketRoute }: TradingScreenProps) {
         description={
           countering === null
             ? undefined
-            : `${countering.sellerName ?? 'The seller'} asked KSh ${countering.amount.toLocaleString()} for ${countering.animalCode}.`
+            : countering.sellerId === profile?.id
+              ? `${countering.buyerName ?? 'A buyer'} offered KSh ${countering.amount.toLocaleString()} for ${countering.animalCode}.`
+              : `${countering.sellerName ?? 'The seller'} asked KSh ${countering.amount.toLocaleString()} for ${countering.animalCode}.`
         }
         confirmLabel="Send counter"
         initialAmount={countering?.amount ?? null}

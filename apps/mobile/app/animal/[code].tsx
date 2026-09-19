@@ -30,7 +30,7 @@ import { Text } from '@/components/ui/Text';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  ANIMAL_STATUS_PRESENTATION,
+  animalStatusPresentation,
   AnimalStatus,
   UserRole,
   VERIFICATION_STATUS_PRESENTATION,
@@ -248,7 +248,7 @@ export default function AnimalDetail() {
           </View>
 
           <View style={styles.heroSide}>
-            <StatusPill presentation={ANIMAL_STATUS_PRESENTATION[animal.status]} />
+            <StatusPill presentation={animalStatusPresentation(animal.status, animal.saleAgreed)} />
             <StatusPill
               presentation={VERIFICATION_STATUS_PRESENTATION[animal.verificationStatus]}
             />

@@ -186,6 +186,31 @@ export const ANIMAL_STATUS_PRESENTATION: Readonly<
   },
 };
 
+/**
+ * The badge for an animal, which is not the badge for its status alone.
+ *
+ * `OFFER_PENDING` carries two meanings a seller would never confuse but the
+ * enum cannot tell apart: somebody has bid, and somebody's bid was accepted.
+ * The animal sits in the second of those from the handshake until the buyer
+ * confirms the animal reached them, which is hours or days, and for all that
+ * time a row saying "Offer pending" invited an offer that the database would
+ * refuse -- while the same row was marked SOLD an inch to its right.
+ *
+ * An agreed sale therefore reads as sold everywhere, in every role. What is
+ * left to do about it differs by who is looking, and that belongs on their own
+ * screen rather than in the badge.
+ */
+export function animalStatusPresentation(
+  status: AnimalStatus,
+  saleAgreed = false,
+): StatusPresentation {
+  if (saleAgreed && (status === AnimalStatus.AVAILABLE_FOR_SALE || status === AnimalStatus.OFFER_PENDING)) {
+    return ANIMAL_STATUS_PRESENTATION[AnimalStatus.SOLD];
+  }
+  return ANIMAL_STATUS_PRESENTATION[status];
+}
+
+
 export const VERIFICATION_STATUS_PRESENTATION: Readonly<
   Record<VerificationStatus, StatusPresentation>
 > = {

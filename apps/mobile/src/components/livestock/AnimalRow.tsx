@@ -16,9 +16,9 @@ import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  ANIMAL_STATUS_PRESENTATION,
   AnimalSex,
   VerificationStatus,
+  animalStatusPresentation,
   type AnimalStatus,
   type Theme,
 } from '@bura/core';
@@ -144,7 +144,7 @@ export function AnimalRow({
 
         <View style={styles.metaRow}>
           <StatusPill
-            presentation={ANIMAL_STATUS_PRESENTATION[animal.status]}
+            presentation={animalStatusPresentation(animal.status, animal.saleAgreed)}
             size="small"
           />
           {animal.wardName !== null && (

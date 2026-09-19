@@ -26,7 +26,7 @@ import { useMyAnimals, useSetListing } from '@/features/livestock/useLivestock';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import type { LivestockRow } from '@/api/livestock';
 import {
-  ANIMAL_STATUS_PRESENTATION,
+  animalStatusPresentation,
   AnimalStatus,
   VerificationStatus,
   type AnimalStatus as AnimalStatusType,
@@ -131,7 +131,10 @@ export default function TraderStock() {
                   </Text>
                 </View>
                 <StatusPill
-                  presentation={ANIMAL_STATUS_PRESENTATION[item.status as AnimalStatusType]}
+                  presentation={animalStatusPresentation(
+                    item.status as AnimalStatusType,
+                    item.saleAgreed,
+                  )}
                   size="small"
                 />
               </View>
@@ -145,15 +148,32 @@ export default function TraderStock() {
               {listed ? (
                 <Button
                   label={
-                    item.status === AnimalStatus.OFFER_PENDING
-                      ? 'Offers pending — see them'
-                      : 'Take off the market'
+                    item.saleAgreed
+                      ? 'Sold — finish the sale'
+                      : item.status === AnimalStatus.OFFER_PENDING
+                        ? 'Offers pending — see them'
+                        : 'Take off the market'
                   }
                   size="medium"
                   variant="secondary"
-                  icon={item.status === AnimalStatus.OFFER_PENDING ? 'chatbubbles' : 'remove-circle'}
+                  icon={
+                    item.saleAgreed
+                      ? 'checkmark-done'
+                      : item.status === AnimalStatus.OFFER_PENDING
+                        ? 'chatbubbles'
+                        : 'remove-circle'
+                  }
                   disabled={listing.isPending}
                   onPress={() => {
+                    /*
+                     * A sold animal is not listed any more in any sense that
+                     * matters -- it is waiting on payment or on the handover,
+                     * and both of those live in Trading, not here.
+                     */
+                    if (item.saleAgreed) {
+                      router.push('/(trader)/purchases');
+                      return;
+                    }
                     if (item.status === AnimalStatus.OFFER_PENDING) {
                       router.push(`/animal/${item.code}`);
                       return;

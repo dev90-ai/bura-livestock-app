@@ -5,10 +5,14 @@
  * checks the tag against the record before any money moves.
  *
  * Stock is what a trader is holding and can sell on. It is a tab of its own
- * rather than a section of Purchases because the two answer different
+ * rather than a section of Trading because the two answer different
  * questions — "what did I buy" against "what can I sell" — and folding them
  * together is what left the trader with no way to put livestock back on the
  * market at all.
+ *
+ * Trading, not Purchases, because a trader is a buyer on one hop and a
+ * seller on the next. Under the old name the tab held only the buying, and
+ * a trader who had agreed a sale to an abattoir had nowhere to finish it.
  */
 
 import { ScanButton, TabBarSurface, TabButton } from '@/components/navigation/TabBar';
@@ -52,9 +56,9 @@ export default function TraderLayout() {
           <TabTrigger name="purchases" href="/(trader)/purchases" asChild>
             <TabButton
               accent={A}
-              icon="bag-handle-outline"
-              iconActive="bag-handle"
-              labelKey="nav.purchases"
+              icon="swap-horizontal-outline"
+              iconActive="swap-horizontal"
+              labelKey="nav.trading"
             />
           </TabTrigger>
 

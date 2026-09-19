@@ -27,7 +27,7 @@ import { useProcessingRecords, useReceiveAnimal } from '@/features/processing/us
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import type { LivestockRow } from '@/api/livestock';
 import {
-  ANIMAL_STATUS_PRESENTATION,
+  animalStatusPresentation,
   AnimalStatus,
   type AnimalStatus as AnimalStatusType,
   type Theme,
@@ -192,7 +192,10 @@ export default function ProcessorReceive() {
                 </Text>
               </View>
               <StatusPill
-                presentation={ANIMAL_STATUS_PRESENTATION[item.status as AnimalStatusType]}
+                presentation={animalStatusPresentation(
+                  item.status as AnimalStatusType,
+                  item.saleAgreed,
+                )}
                 size="small"
               />
             </View>

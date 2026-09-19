@@ -34,6 +34,11 @@ export interface MarketplaceScreenProps {
   readonly hint?: string;
 }
 
+/** "1 animal" rather than "1 animals", which reads as a fault in the counting. */
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 export function MarketplaceScreen({ subtitle, hint }: MarketplaceScreenProps) {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
@@ -78,16 +83,28 @@ export function MarketplaceScreen({ subtitle, hint }: MarketplaceScreenProps) {
     });
   }, [listed, query, filter]);
 
+  /*
+   * An animal whose sale is agreed stays on this screen on purpose -- a rival
+   * buyer needs to see it is gone rather than find it missing -- but it is no
+   * longer anything to count. Adding its price to "total asking" told a buyer
+   * there was money's worth of stock here that they cannot buy.
+   */
+  const stillForSale = useMemo(() => listed.filter((a) => a.saleAgreed !== true), [listed]);
+
+  const forSaleHere = useMemo(() => visible.filter((a) => a.saleAgreed !== true), [visible]);
+
   const totalValue = useMemo(
-    () => visible.reduce((sum, a) => sum + (a.askingPrice ?? 0), 0),
-    [visible],
+    () => forSaleHere.reduce((sum, a) => sum + (a.askingPrice ?? 0), 0),
+    [forSaleHere],
   );
+
+  const soldHere = visible.length - forSaleHere.length;
 
   return (
     <View style={styles.root}>
       <ScreenHeader
         title="Marketplace"
-        subtitle={subtitle ?? `${listed.length} animals available in Tana River`}
+        subtitle={subtitle ?? `${plural(stillForSale.length, 'animal')} available in Tana River`}
       />
 
       <View style={styles.controls}>
@@ -143,7 +160,9 @@ export function MarketplaceScreen({ subtitle, hint }: MarketplaceScreenProps) {
         ListFooterComponent={
           visible.length > 0 ? (
             <Text variant="caption" color="muted" align="center" style={styles.footer}>
-              {visible.length} animals · KSh {totalValue.toLocaleString()} total asking
+              {plural(forSaleHere.length, 'animal')} · KSh {totalValue.toLocaleString()} total
+              asking
+              {soldHere === 0 ? '' : ` · ${soldHere} sold`}
             </Text>
           ) : null
         }
